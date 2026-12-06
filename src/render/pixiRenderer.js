@@ -19,7 +19,7 @@ export async function createRenderer(cv, opts = {}) {
   let HQ = opts.quality !== 'lo'; // 고화질: 음영·부드러운 그림자·충격파·바닥 질감·먼지·부드러운 흔들림 / 저화질: 원래 모양 + 내부 해상도 1배
   const dpr0 = () => Math.min(devicePixelRatio || 1, 2);
   const app = new Application();
-  await app.init({ canvas: cv, width: 300, height: 300, resolution: dpr0(), autoDensity: true, background: '#120f0c', antialias: true, autoStart: false, sharedTicker: false, preference: 'webgl' });
+  await app.init({ canvas: cv, width: 300, height: 300, resolution: dpr0(), autoDensity: true, background: '#120f0c', antialias: true, autoStart: false, sharedTicker: false, preference: 'webgl', powerPreference: 'high-performance' }); // 휴대폰은 GPU가 하나라 영향 없음 · 노트북은 외장 GPU로 끊김 방지
   app.ticker && app.ticker.stop();
   const renderer = app.renderer;
   const { tex } = buildAtlas();

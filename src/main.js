@@ -15,6 +15,7 @@ import { $, ui, fastUi } from './ui/hud.js';
 import { bindInput, autoJoin, setRally } from './ui/input.js';
 import { start, finish } from './ui/end.js';
 import { createRenderer } from './render/pixiRenderer.js';
+import { bindLifecycle, syncWake } from './mobile.js';
 
 const cv = $('cv');
 let R = null; // 렌더러 (PixiJS 초기화는 비동기)
@@ -25,13 +26,21 @@ const DEBUG = import.meta.env.DEV || params.has('debug');
 const STRESS = DEBUG ? Math.max(0, +params.get('stress') || 0) : 0;
 if (STRESS) G.capBonus = Math.ceil(STRESS / N);
 
+// 크기·화면 배율이 실제로 바뀌었을 때만 렌더러 크기를 다시 맞춘다 (회전·주소창 변화로 여러 번 불려도 프레임당 1번)
+let rzKey = '', rzQ = 0;
 function resize() {
   const st = $('stage');
-  const s = Math.min(st.clientWidth, st.clientHeight) - 4;
+  const s = Math.min(st.clientWidth, st.clientHeight) - 4, key = s + '@' + devicePixelRatio;
   G.scale = s / 1000;
-  if (R) R.resize(s);
+  if (R && key !== rzKey) { rzKey = key; R.resize(s) }
 }
-new ResizeObserver(resize).observe($('stage'));
+const queueResize = () => { if (!rzQ) rzQ = requestAnimationFrame(() => { rzQ = 0; resize() }) };
+new ResizeObserver(queueResize).observe($('stage'));
+addEventListener('orientationchange', () => setTimeout(queueResize, 300));
+// 화면 배율(devicePixelRatio)이 바뀌면 (줌·다른 모니터) 해상도를 다시 맞춘다
+(function watchDpr() {
+  try { matchMedia(`(resolution: ${devicePixelRatio}dppx)`).addEventListener('change', () => { queueResize(); watchDpr() }, { once: true }) } catch (e) {}
+})();
 
 // 스트레스 모드: 둥지마다 목표 수만큼 유닛을 채운다 (디버그 전용)
 function stressFill() {
@@ -42,12 +51,16 @@ function stressFill() {
   for (const p of G.P) for (let k = cnt[p.id]; k < per && k < cnt[p.id] + 40; k++) spawn(p, false);
 }
 
+// 게임 중에는 최대 60fps (120Hz 화면에서도 배터리 절약), 메뉴·대기실·결과 화면에서는 약 30fps
+let wasRunning = false;
 function loop(ts) {
-  const raw = (ts - G.last) / 1000 || 0, dt = Math.min(.05, raw);
-  G.last = ts;
+  if (!G.resync && ts - G.last < (G.running ? 1000 / 60 : 1000 / 30) - 2) { requestAnimationFrame(loop); return }
+  const raw = (ts - G.last) / 1000 || 0, dt = G.resync ? 0 : Math.min(.05, raw);
+  G.last = ts; G.resync = false;
+  if (G.running !== wasRunning) { wasRunning = G.running; syncWake() }
   G.FV = !!(G.P[G.ME] && G.P[G.ME].feverT > 0);
   const t0 = performance.now();
-  if (G.running) {
+  if (G.running && !G.paused) {
     stressFill();
     if (G.MODE === 'client') clientStep(dt); else step(dt);
     if (G.MODE === 'host') { G.netT -= dt; if (G.netT <= 0) { G.netT = .1; sendSnap() } }
@@ -64,6 +77,7 @@ function loop(ts) {
 }
 
 bindInput(cv);
+bindLifecycle();
 const peerReady = loadPeer();
 setup(); G.P[0].human = true; resize(); ui();
 autoJoin(peerReady);
@@ -85,7 +99,12 @@ qbtn.onclick = () => {
 };
 showQ();
 
-createRenderer(cv, { quality }).then(r => { R = r; resize() }).catch(e => { $('merr').textContent = '그래픽 초기화 실패: ' + (e && e.message) });
+createRenderer(cv, { quality }).then(r => { R = r; rzKey = ''; resize() }).catch(e => {
+  const p = document.createElement('p');
+  p.className = 'err'; p.style.fontSize = '14px';
+  p.textContent = '그래픽(WebGL)을 켤 수 없어 게임 화면을 그릴 수 없어요. 크롬·사파리 최신 버전으로 열거나 브라우저 설정에서 하드웨어 가속을 켜 주세요. (' + ((e && e.message) || '초기화 실패') + ')';
+  $('start').querySelector('.card').prepend(p);
+});
 
 // 개발·테스트용 훅 (개발 서버 또는 ?debug 일 때만)
 if (DEBUG) {

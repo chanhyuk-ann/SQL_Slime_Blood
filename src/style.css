@@ -5,10 +5,13 @@
    TYPE: Black Han Sans 타이틀 + Noto Sans KR / LAYOUT: 상단 HUD, 중앙 판, 하단 조작 */
 :root{color-scheme:dark;--bg:#120f0c;--sand:#2a221a;--ink:#f4ede4;--dim:#a89a88;--red:#e63946;--me:#3a86ff;--gold:#ffd166}
 *{box-sizing:border-box;min-width:0;-webkit-tap-highlight-color:transparent}
-html,body{margin:0;height:100%;background:var(--bg);color:var(--ink);font:15px/1.4 "Noto Sans KR",system-ui,sans-serif;overflow:hidden;user-select:none;-webkit-user-select:none}
+html,body{margin:0;height:100%;background:var(--bg);color:var(--ink);font:15px/1.4 "Noto Sans KR",system-ui,sans-serif;overflow:hidden;user-select:none;-webkit-user-select:none;overscroll-behavior:none;-webkit-touch-callout:none;-webkit-text-size-adjust:100%;text-size-adjust:100%}
+/* 모바일: 더블탭 확대·300ms 지연 제거 */
+button,input,a{touch-action:manipulation}
 @media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
-#app{height:100%;display:flex;flex-direction:column;max-width:640px;margin:0 auto}
-.hud{display:flex;align-items:center;gap:10px;padding:8px 12px 4px}
+/* dvh: 모바일 주소창이 나타나도 아래 조작부가 잘리지 않게 · 좌우는 노치(가로 화면) 여백 */
+#app{height:100%;height:100dvh;display:flex;flex-direction:column;max-width:640px;margin:0 auto;padding:0 env(safe-area-inset-right) 0 env(safe-area-inset-left)}
+.hud{display:flex;align-items:center;gap:10px;padding:calc(8px + env(safe-area-inset-top)) 12px 4px}
 .hud .t{font:26px/1 "Black Han Sans",sans-serif;font-variant-numeric:tabular-nums;min-width:62px}
 .hud .t.low{color:var(--red);animation:pulse .5s infinite alternate}
 @keyframes pulse{to{transform:scale(1.12)}}
@@ -29,7 +32,7 @@ html,body{margin:0;height:100%;background:var(--bg);color:var(--ink);font:15px/1
 @keyframes fv{to{filter:brightness(1.6)}}
 .stage{flex:1;position:relative;display:flex;align-items:center;justify-content:center;min-height:0}
 canvas{display:block;touch-action:none;border-radius:50%}
-.ov{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;padding:16px;background:rgba(12,9,7,.88);z-index:2;overflow:auto}
+.ov{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;padding:16px;background:rgba(12,9,7,.88);z-index:2;overflow:auto;overscroll-behavior:contain;-webkit-overflow-scrolling:touch}
 .ov[hidden]{display:none}
 .card{max-width:380px;text-align:center;margin:auto}
 .card h1{font:46px/1.05 "Black Han Sans",sans-serif;margin:0 0 6px;color:var(--red);text-shadow:0 3px 0 #5a0d14}
@@ -47,7 +50,7 @@ canvas{display:block;touch-action:none;border-radius:50%}
 .stats{font-size:13px;color:var(--dim);margin:8px 0}
 .stats b{color:var(--gold)}
 .diff{display:flex;gap:6px;justify-content:center;margin-top:8px}
-.diff button{font:14px "Noto Sans KR";padding:8px 12px;border-radius:8px;border:1px solid #4a3d30;background:#1d1813;color:var(--ink);min-height:40px}
+.diff button{font:14px "Noto Sans KR";padding:8px 12px;border-radius:8px;border:1px solid #4a3d30;background:#1d1813;color:var(--ink);min-height:44px}
 .diff button.on{background:#4a3d30;border-color:var(--gold)}
 .mp{margin-top:18px;padding-top:14px;border-top:1px solid #3a2e22}
 .mp .or{font-size:13px;color:var(--dim);margin:0 0 8px}
@@ -82,14 +85,26 @@ canvas{display:block;touch-action:none;border-radius:50%}
 .ctl button:active{filter:brightness(1.3)}
 #uS.ok{background:linear-gradient(135deg,#5b2a86,#1f4fa0);box-shadow:inset 0 0 0 1px var(--gold)}
 #uS.ok small{color:#ffe7a3}
-.qbtn{font:600 11px/1 "Noto Sans KR",sans-serif;color:var(--dim);background:#1d1813;border:1px solid #4a3d30;border-radius:8px;padding:3px 6px;margin-left:4px;min-height:22px;cursor:pointer;vertical-align:middle}
+.qbtn{font:600 11px/1 "Noto Sans KR",sans-serif;color:var(--dim);background:#1d1813;border:1px solid #4a3d30;border-radius:8px;padding:3px 6px;margin-left:4px;min-height:22px;cursor:pointer;vertical-align:middle;position:relative}
+.qbtn::after{content:"";position:absolute;inset:-11px -8px}
 .emo{position:absolute;top:4px;right:6px;z-index:1;width:44px;height:44px;border-radius:50%;border:1px solid #4a3d30;background:rgba(29,24,19,.9);font-size:22px;line-height:1;padding:0;cursor:pointer}
 .emo[hidden],.emop[hidden],.phint[hidden]{display:none}
 .emo.on{box-shadow:0 0 0 2px var(--gold)}
 .emop{position:absolute;top:52px;right:6px;z-index:1;display:flex;gap:4px;padding:4px;border-radius:12px;background:rgba(29,24,19,.94);border:1px solid #4a3d30}
-.emop button{width:42px;height:42px;border:0;border-radius:9px;background:#2a221a;font-size:22px;line-height:1;padding:0;cursor:pointer;position:relative}
+.emop button{width:44px;height:44px;border:0;border-radius:9px;background:#2a221a;font-size:22px;line-height:1;padding:0;cursor:pointer;position:relative}
 .emop button:active{filter:brightness(1.4)}
 .emop #epg small{position:absolute;bottom:1px;left:0;right:0;font:700 9px/1 "Noto Sans KR",sans-serif;color:var(--dim)}
 .emop #epg.on{background:#5a4a1a;box-shadow:inset 0 0 0 2px var(--gold)}
 .emop #epg.on small{color:var(--gold)}
 .phint{position:absolute;top:8px;left:50%;transform:translateX(-50%);z-index:1;font:700 13px "Noto Sans KR",sans-serif;color:var(--gold);background:rgba(12,9,7,.85);border:1px solid var(--gold);border-radius:14px;padding:5px 12px;pointer-events:none;white-space:nowrap}
+/* 가로 휴대폰: 판은 왼쪽, HUD·점수판·조작부는 오른쪽 */
+@media (orientation:landscape) and (max-height:560px){
+  #app{max-width:none;display:grid;grid-template-columns:minmax(0,1fr) minmax(250px,36%);grid-template-rows:auto auto auto minmax(0,1fr);grid-template-areas:"stage hud" "stage board" "stage fever" "stage ctl"}
+  .hud{grid-area:hud;padding-top:calc(6px + env(safe-area-inset-top))}
+  .board{grid-area:board;flex-wrap:wrap}
+  .board .chip{flex:1 1 30%}
+  .fever{grid-area:fever}
+  .stage{grid-area:stage;min-height:0}
+  .ctl{grid-area:ctl;align-content:end;gap:5px}
+  .ctl button{min-height:44px}
+}

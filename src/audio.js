@@ -2,11 +2,15 @@
 let AC = null;
 
 export function initAudio() {
+  if (AC && AC.state === 'running') return;
   try {
     AC = AC || new (window.AudioContext || window.webkitAudioContext)();
     AC.resume && AC.resume();
   } catch (e) { AC = null }
 }
+
+// 화면 복귀 시: 이미 만든 오디오만 다시 깨운다 (새로 만들지는 않음)
+export function resumeAudio() { try { if (AC && AC.state !== 'running') AC.resume().catch(() => {}) } catch (e) {} }
 
 export function tone(f, d, type, vol, f2) {
   if (!AC) return;

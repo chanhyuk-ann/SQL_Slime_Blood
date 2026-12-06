@@ -29,7 +29,7 @@ export function finish(lost) {
 
 export function beginLocal() {
   $('start').hidden = true; $('end').hidden = true; $('lobby').hidden = true;
-  G.running = true; say('전투 시작!', '#fff', 1.4); tone(440, .12); setTimeout(() => tone(880, .2), 120); ui();
+  G.running = true; G.paused = false; say('전투 시작!', '#fff', 1.4); tone(440, .12); setTimeout(() => tone(880, .2), 120); ui();
 }
 
 export function start() {

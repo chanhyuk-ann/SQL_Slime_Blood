@@ -18,6 +18,7 @@ export const G = {
   leadR: 1, leader: -1, rankT: 0, lows: [], gacha: null, shake: 0, goldT: 15,
   toast: '', toastT: 0, toastC: '#ffd166', rushSaid: false, sndT: 0,
   uiT: 0, lobbyD: null,
+  paused: false, resync: false, // 솔로 화면 이탈 일시정지 · 복귀 첫 프레임 dt 0
   capBonus: 0, // 디버그 스트레스 모드에서만 0보다 큼 (둥지별 최대 병력 증가)
 };
 
