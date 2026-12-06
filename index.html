@@ -172,7 +172,7 @@ canvas{display:block;touch-action:none;border-radius:50%}
 // TURN: 무료 TURN 서비스에서 받은 주소·아이디·비밀번호를 아래 빈칸에 붙여넣으면 자동으로 쓰입니다 (README 참고).
 // 이 값은 공개 페이지에 그대로 노출되므로, 제공자가 지원하면 도메인 제한을 걸어 두세요.
 const ICE_SERVERS=[{urls:'stun:stun.l.google.com:19302'},{urls:'stun:stun1.l.google.com:19302'},
-  {urls:'',username:'',credential:''}].filter(s=>s.urls&&s.urls.length);
+  {urls:['turn:global.relay.metered.ca:80','turn:global.relay.metered.ca:80?transport=tcp','turn:global.relay.metered.ca:443','turns:global.relay.metered.ca:443?transport=tcp'],username:'2b98b5d7098a5df14c1372ce',credential:'ZKZ1a6bCG6Rv112+'}].filter(s=>s.urls&&s.urls.length);
 const W=1000,CX=500,CY=500,ARENA=480,N=6,GAME=180,CAP=45,MAXLV=5,GOLD=6;
 const COL=['#3a86ff','#e63946','#ffbe0b','#2a9d8f','#9b5de5','#fb8500','#ffd700'];
 const DARK=['#1a3f80','#7a1520','#806000','#14504a','#4b2a75','#7a4000','#9a6a00'];
