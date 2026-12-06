@@ -43,8 +43,9 @@ function stressFill() {
 }
 
 function loop(ts) {
-  const dt = Math.min(.05, (ts - G.last) / 1000 || 0);
+  const raw = (ts - G.last) / 1000 || 0, dt = Math.min(.05, raw);
   G.last = ts;
+  autoQuality(Math.min(raw, .2));
   G.FV = !!(G.P[G.ME] && G.P[G.ME].feverT > 0);
   const t0 = performance.now();
   if (G.running) {
@@ -69,7 +70,32 @@ setup(); G.P[0].human = true; resize(); ui();
 autoJoin(peerReady);
 requestAnimationFrame(loop);
 
-createRenderer(cv).then(r => { R = r; resize() }).catch(e => { $('merr').textContent = '그래픽 초기화 실패: ' + (e && e.message) });
+// ---- 화질: 저장된 값(hi/lo)이 있으면 그대로, 없으면 자동 (고화질로 시작해서 첫 몇 초 프레임이 느리면 저화질로) ----
+let qPref = null;
+try { qPref = localStorage.getItem('sb-q') } catch (e) {}
+if (params.get('q') === 'lo' || params.get('q') === 'hi') qPref = params.get('q');
+const weak = (devicePixelRatio || 1) >= 3 && (navigator.hardwareConcurrency || 8) <= 4;
+let quality = qPref || (weak ? 'lo' : 'hi');
+const qbtn = $('qbtn');
+function showQ() { qbtn.textContent = quality === 'hi' ? '고화질' : '저화질'; qbtn.classList.toggle('auto', !qPref) }
+qbtn.onclick = () => {
+  quality = quality === 'hi' ? 'lo' : 'hi'; qPref = quality;
+  try { localStorage.setItem('sb-q', quality) } catch (e) {}
+  if (R) R.setQuality(quality);
+  showQ();
+};
+showQ();
+// 자동 모드: 게임 중 첫 4초의 평균 프레임 간격이 22ms(약 45fps)를 넘으면 저화질로
+const autoQ = { t: 0, n: 0, done: false };
+function autoQuality(dt) {
+  if (qPref || autoQ.done || !G.running || quality === 'lo') return;
+  autoQ.t += dt; autoQ.n++;
+  if (autoQ.t < 4) return;
+  autoQ.done = true;
+  if (autoQ.t / autoQ.n > .022) { quality = 'lo'; if (R) R.setQuality('lo'); showQ() }
+}
+
+createRenderer(cv, { quality }).then(r => { R = r; resize() }).catch(e => { $('merr').textContent = '그래픽 초기화 실패: ' + (e && e.message) });
 
 // 개발·테스트용 훅 (개발 서버 또는 ?debug 일 때만)
 if (DEBUG) {
@@ -78,5 +104,6 @@ if (DEBUG) {
     renderer: () => R,
     perf: () => { const o = { sim: perf.sim / Math.max(1, perf.n), draw: perf.draw / Math.max(1, perf.n), n: perf.n }; perf.sim = perf.draw = perf.n = 0; return o },
     draw: () => R && R.draw(),
+    setQuality: q => { quality = q; if (R) R.setQuality(q); showQ() },
   };
 }

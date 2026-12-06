@@ -15,7 +15,8 @@ import { col, hue62, hue60a } from './color.js';
 
 const TAU = Math.PI * 2;
 
-export async function createRenderer(cv) {
+export async function createRenderer(cv, opts = {}) {
+  let HQ = opts.quality !== 'lo'; // 고화질: 음영·부드러운 그림자·충격파·바닥 질감·먼지·부드러운 흔들림 / 저화질: 원래 모양 + 내부 해상도 1배
   const dpr0 = () => Math.min(devicePixelRatio || 1, 2);
   const app = new Application();
   await app.init({ canvas: cv, width: 300, height: 300, resolution: dpr0(), autoDensity: true, background: '#120f0c', antialias: true, autoStart: false, sharedTicker: false, preference: 'webgl' });
@@ -36,6 +37,7 @@ export async function createRenderer(cv) {
       rc: unitR(T) * 1.35, sp: !!(TY[T] && TY[T].sp), nf,
       body: Array.from({ length: nf }, (_, f) => tex[`${T}:body:${f}`]),
       detail: [tex[`${T}:detail:0`], tex[`${T}:detail:1`] || tex[`${T}:detail:0`]],
+      shade: tex[`${T}:shade`], pupilsG: tex[`${T}:pupilsG`],
       team: tex[`${T}:team`], slow: tex[`${T}:slow`], eyes: tex[`${T}:eyes`], pupils: tex[`${T}:pupils`], eyesLod: tex[`${T}:eyesLod`], spring: tex[`${T}:spring`],
     };
   }
@@ -95,10 +97,10 @@ export async function createRenderer(cv) {
   let res = 1, sizePx = 300;
   function resize(s) {
     sizePx = s;
-    const dpr = dpr0();
+    const dpr = HQ ? dpr0() : Math.min(dpr0(), 1.25);
     renderer.resize(s, s, dpr);
     world.scale.set(s / W);
-    res = Math.max(.25, s / W * dpr);
+    res = Math.max(.25, s / W * dpr0()); // 글자·캔버스 스프라이트는 저화질에서도 선명하게
     for (const t of TEXTS) t.resolution = res;
     for (const t of flPool) t.resolution = res;
     for (const c of CSPR) c.setRes(res);
@@ -127,7 +129,7 @@ export async function createRenderer(cv) {
 
   // ---- 배경 (투기장 + 둥지 바닥) ----
   let bgKey = null;
-  function paintBg(ctx, FV) {
+  function paintBg(ctx, FV, hq) {
     ctx.translate(30, 30);
     ctx.fillStyle = '#120f0c'; ctx.fillRect(-30, -30, W + 60, W + 60);
     const g = ctx.createRadialGradient(CX, CY - 80, 40, CX, CY, ARENA);
@@ -136,6 +138,7 @@ export async function createRenderer(cv) {
     ctx.strokeStyle = FV ? '#ff006e' : '#4a3b2b'; ctx.lineWidth = 6; ctx.beginPath(); ctx.arc(CX, CY, ARENA, 0, 7); ctx.stroke();
     ctx.strokeStyle = 'rgba(255,230,200,.05)'; ctx.lineWidth = 2;
     for (const r of [120, 370]) { ctx.beginPath(); ctx.arc(CX, CY, r, 0, 7); ctx.stroke() }
+    if (hq) paintFloor(ctx, FV);
     for (const p of G.P) {
       ctx.fillStyle = COL[p.id] + '14'; ctx.beginPath(); ctx.arc(p.bx, p.by, 115, 0, 7); ctx.fill();
       ctx.strokeStyle = COL[p.id] + (p.id === G.ME ? '90' : '40'); ctx.setLineDash([6, 8]); ctx.lineWidth = p.id === G.ME ? 3 : 2; ctx.stroke(); ctx.setLineDash([]);
@@ -143,10 +146,32 @@ export async function createRenderer(cv) {
       ctx.fillStyle = COL[p.id]; ctx.beginPath(); ctx.arc(p.bx, p.by, 26, 0, 7); ctx.fill();
     }
   }
+  // 고화질 바닥: 시드 고정 모래 알갱이 · 금 · 가장자리 어둡게 (한 번 그려서 텍스처로 재사용)
+  function paintFloor(ctx, FV) {
+    let sd = 99;
+    const rnd = () => { sd = (sd * 16807) % 2147483647; return (sd - 1) / 2147483646 };
+    ctx.save(); ctx.beginPath(); ctx.arc(CX, CY, ARENA - 3, 0, 7); ctx.clip();
+    for (let i = 0; i < 2600; i++) {
+      const a = rnd() * TAU, d = Math.sqrt(rnd()) * ARENA, x = CX + Math.cos(a) * d, y = CY + Math.sin(a) * d, light = rnd() < .5;
+      ctx.fillStyle = light ? (FV ? 'rgba(255,170,210,.06)' : 'rgba(255,225,180,.07)') : 'rgba(0,0,0,.16)';
+      ctx.beginPath(); ctx.arc(x, y, .8 + rnd() * 2.6, 0, 7); ctx.fill();
+    }
+    ctx.strokeStyle = 'rgba(0,0,0,.22)'; ctx.lineWidth = 1.6; ctx.lineCap = 'round';
+    for (let i = 0; i < 22; i++) {
+      let a = rnd() * TAU, d = 60 + rnd() * 380, x = CX + Math.cos(a) * d, y = CY + Math.sin(a) * d, h = rnd() * TAU;
+      ctx.beginPath(); ctx.moveTo(x, y);
+      for (let k = 0; k < 5; k++) { h += (rnd() - .5) * 1.4; x += Math.cos(h) * (8 + rnd() * 14); y += Math.sin(h) * (8 + rnd() * 14); ctx.lineTo(x, y) }
+      ctx.stroke();
+    }
+    const v = ctx.createRadialGradient(CX, CY, ARENA * .55, CX, CY, ARENA);
+    v.addColorStop(0, 'rgba(0,0,0,0)'); v.addColorStop(1, FV ? 'rgba(40,0,20,.5)' : 'rgba(0,0,0,.5)');
+    ctx.fillStyle = v; ctx.fillRect(0, 0, W, W);
+    ctx.restore();
+  }
   let bgP = null;
   function drawBg() {
-    const key = (G.FV ? 1 : 0) + '|' + G.ME;
-    if (key !== bgKey || bgP !== G.P) { bgKey = key; bgP = G.P; bg.redraw(null, ctx => paintBg(ctx, G.FV)) }
+    const key = (G.FV ? 1 : 0) + '|' + G.ME + '|' + HQ;
+    if (key !== bgKey || bgP !== G.P) { bgKey = key; bgP = G.P; bg.redraw(null, ctx => paintBg(ctx, G.FV, HQ)) }
     fev.redraw('f', ctx => { const fg = ctx.createRadialGradient(CX, CY, ARENA * .5, CX, CY, ARENA); fg.addColorStop(0, 'rgba(0,0,0,0)'); fg.addColorStop(1, 'rgba(255,0,110,1)'); ctx.fillStyle = fg; ctx.beginPath(); ctx.arc(CX, CY, ARENA, 0, 7); ctx.fill() });
     fev.sprite.visible = G.FV;
     fev.sprite.alpha = .18 + .12 * Math.sin(G.time * 10);
@@ -244,7 +269,7 @@ export async function createRenderer(cv) {
       put(LG, tex.glow, x, y, s, s, gc, gc.a);
     }
     if (meFV) { const s = r * 1.7 / 32; put(LU, tex.circle, x, y, s, s, PINK, .22) }
-    if (!LOD2) put(LU, tex.circle, x, y + r * .62, r * .95 * sx / 32, r * .28 / 32, BLACK, .3);
+    if (!LOD2) { if (HQ) put(LU, tex.shadowSoft, x, y + r * .62, r * 1.2 * sx / 32, r * .4 / 32, BLACK, .5); else put(LU, tex.circle, x, y + r * .62, r * .95 * sx / 32, r * .28 / 32, BLACK, .3) }
     if (A.sp) put(LU, A.spring, x, y + r * .62, sc, sc, COLc[u.p] || WHITE, .85);
     if (bh) { const rot = time * 1.5; put(LU, tex['bh:rings'], x, y, sc, sc, WHITE, 1, rot); put(LU, tex['bh:ring1'], x, y, sc, sc, COLc[u.p] || WHITE, 1, rot) }
     const q = u.pop > 0 ? 1 - u.pop / .32 : 1, ps = q < .65 ? .3 + q / .65 * .9 : 1.2 - (q - .65) / .35 * .2;
@@ -253,6 +278,7 @@ export async function createRenderer(cv) {
     if (A.nf > 1) { const ph = gh ? time * 8 : time * 14 + u.x; f = Math.floor((((ph / TAU) % 1) + 1) % 1 * A.nf) % A.nf }
     const tint = u.hit > 0 ? WHITE : rb ? hue62(hue) : T === 'heal' ? LIGHTc[u.p] : bh ? BHc : T === 'bomb' ? BOMBc : COLc[u.p] || WHITE;
     put(LU, A.body[f], x, by, kx, ky, tint, 1);
+    if (HQ && !LOD1) put(LU, A.shade, x, by, kx, ky, WHITE, 1);
     if (A.team) put(LU, A.team, x, by, kx, ky, COLc[u.p] || WHITE, 1);
     if (u.sl > 0) put(LU, A.slow, x, by, kx, ky, WHITE, 1);
     const df = T === 'bomb' ? (Math.sin(time * 30) > 0 ? 0 : 1) : bh ? (Math.sin(time * 5) > 0 ? 0 : 1) : 0;
@@ -261,7 +287,7 @@ export async function createRenderer(cv) {
     if (LOD1) put(LU, A.eyesLod, x + ex, by + ey, kx, ky, WHITE, 1);
     else {
       put(LU, A.eyes, x + ex, by + ey, kx, ky, WHITE, 1);
-      if (!bh && !gh) put(LU, A.pupils, x + ex * 1.6, by + ey * 1.6, kx, ky, WHITE, 1);
+      if (!bh && !gh) put(LU, HQ ? A.pupilsG : A.pupils, x + ex * 1.6, by + ey * 1.6, kx, ky, WHITE, 1);
     }
     if (u.hero || u.gold || bh || T === 'dragon') {
       const hx = x - 16, hy = y - u.r * 1.9 - 10;
@@ -270,7 +296,7 @@ export async function createRenderer(cv) {
     }
   }
   function drawUnits() {
-    const U = G.U, time = G.time, FV = G.FV, n = U.length, LOD1 = n > 700, LOD2 = n > 1400;
+    const U = G.U, time = G.time, FV = G.FV, n = U.length, LOD1 = n > (HQ ? 700 : 300), LOD2 = n > (HQ ? 1400 : 700);
     for (let i = 0; i < NB; i++) buckets[i].length = 0;
     late.length = 0;
     for (let i = 0; i < n; i++) {
@@ -297,7 +323,7 @@ export async function createRenderer(cv) {
       if (f.drop) { const s = cr(f.r * .8); put(LD, circ(f.r * .8), f.x, f.y, s, s, BLACK, .25); const s2 = cr(f.r); put(LD, circ(f.r), f.x, f.y - f.z, s2, s2, col(f.c), 1); continue }
       if (f.bolt) {
         const a = Math.min(1, f.l / .12);
-        for (const [w, c, al] of BOLTW) {
+        for (const [w, c, al] of HQ ? BOLTW_HQ : BOLTW) {
           for (let k = 0; k < f.pts.length; k++) {
             const [x, y] = f.pts[k];
             if (!k) { boltG.moveTo(x, y); continue }
@@ -315,8 +341,9 @@ export async function createRenderer(cv) {
       }
       else if (f.add && !f.flash) {
         const a = Math.max(0, Math.min(1, f.l / .3)), c = col(f.c);
-        if (f.star) { const s = f.r * 1.8 / 16; put(LA, tex.star, f.x, f.y, s, s, c, a * c.a) }
-        else { const s = cr(f.r); put(LA, circ(f.r), f.x, f.y, s, s, c, a * c.a) }
+        const k = HQ ? .55 + .45 * a : 1;
+        if (f.star) { const s = f.r * 1.8 / 16 * k; put(LA, tex.star, f.x, f.y, s, s, c, a * c.a, HQ ? f.x * .05 : 0) }
+        else { const s = cr(f.r * k); put(LA, circ(f.r * k), f.x, f.y, s, s, c, a * c.a) }
       }
       else if (!f.stain) {
         const a = Math.max(0, Math.min(1, f.l / .5)), c = col(f.c);
@@ -325,6 +352,7 @@ export async function createRenderer(cv) {
           let B = RINGS[RINGS.length - 1];
           for (let k = 0; k < RINGS.length; k++) if (RINGS[k] >= R) { B = RINGS[k]; break }
           put(LN, tex['ring' + B], f.x, f.y, R / B, R / B, c, a * c.a);
+          if (HQ && f.r >= 25) { const s = R * 1.12 / 63; put(LA, tex.softRing, f.x, f.y, s, s, c, a * .55 * c.a) }
         }
         else if (f.flash) { const R = Math.max(0, f.r * (1.4 - f.l)), s = cr(R); put(LN, circ(R), f.x, f.y, s, s, c, Math.min(1, f.l * 3) * c.a) }
         else if (f.conf) put(LN, PIX0, f.x, f.y, f.r / 3, f.r * 1.6 / 3, c, a);
@@ -332,7 +360,7 @@ export async function createRenderer(cv) {
       }
     }
   }
-  const BOLTW = [[7, 0xfff36b, .35], [2.5, 0xfffbe0, 1]];
+  const BOLTW = [[7, 0xfff36b, .35], [2.5, 0xfffbe0, 1]], BOLTW_HQ = [[18, 0xfff36b, .12], [7, 0xfff36b, .35], [2.5, 0xfffbe0, 1]];
 
   // ---- 떠오르는 글자 ----
   function drawFl() {
@@ -441,9 +469,26 @@ export async function createRenderer(cv) {
     toast.sprite.position.set(CX, CY + 30); toast.sprite.scale.set(sc); toast.sprite.alpha = k;
   }
 
+  // 고화질: 떠다니는 먼지 (그리기 전용, 시뮬레이션 상태와 무관)
+  const DUST = [];
+  for (let i = 0; i < 46; i++) DUST.push({ a: Math.random() * TAU, d: Math.sqrt(Math.random()) * ARENA * .95, s: .6 + Math.random() * 1.4, v: (Math.random() - .5) * .05, ph: Math.random() * TAU });
+  const DUSTC = col('#ffe6c8'), DUSTF = col('#ff7ab6');
+  function drawDust() {
+    if (!HQ) return;
+    const t = performance.now() / 1000;
+    for (const m of DUST) {
+      const a = m.a + t * m.v, x = CX + Math.cos(a) * m.d, y = CY + Math.sin(a) * m.d - ((t * 6 * m.s + m.ph * 20) % 30), al = .12 + .1 * Math.sin(t * 1.3 + m.ph);
+      const s = m.s * 1.6 / 4; put(LA, tex.dot, x, y, s, s, G.FV ? DUSTF : DUSTC, al);
+    }
+  }
+  // 고화질 흔들림: 매 프레임 무작위로 튀는 대신 목표점을 부드럽게 따라간다
+  let shx = 0, shy = 0;
   function draw() {
-    const sh = G.shake, sx = (Math.random() - .5) * sh, sy = (Math.random() - .5) * sh, s = sizePx / W;
+    const sh = G.shake, s = sizePx / W;
+    let sx = (Math.random() - .5) * sh, sy = (Math.random() - .5) * sh;
+    if (HQ) { shx += (sx * 1.3 - shx) * .55; shy += (sy * 1.3 - shy) * .55; sx = shx; sy = shy }
     world.position.set(sx * s, sy * s);
+    drawDust();
     drawBg();
     drawShrines();
     drawNests();
@@ -461,5 +506,6 @@ export async function createRenderer(cv) {
     renderer.render(app.stage);
   }
 
-  return { draw, resize, app, stats: () => ({ units: LU.pc.particleChildren.length, fx: LA.pc.particleChildren.length + LN.pc.particleChildren.length + LD.pc.particleChildren.length + LS.pc.particleChildren.length }) };
+  function setQuality(q) { const hq = q !== 'lo'; if (hq === HQ) return; HQ = hq; bgKey = null; resize(sizePx) }
+  return { draw, resize, app, setQuality, quality: () => HQ ? 'hi' : 'lo', stats: () => ({ units: LU.pc.particleChildren.length, fx: LA.pc.particleChildren.length + LN.pc.particleChildren.length + LD.pc.particleChildren.length + LS.pc.particleChildren.length }) };
 }

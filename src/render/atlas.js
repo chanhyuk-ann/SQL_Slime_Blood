@@ -30,6 +30,9 @@ export function buildAtlas() {
     const EH = r * 1.1 + 3;
     add(`${T}:eyes`, EH, ctx => paintSlime(ctx, T, r, { c: BODY_C, k: BODY_K, brow: 'rgba(0,0,0,.55)' }, { eyes: 1 }));
     add(`${T}:pupils`, EH, ctx => paintSlime(ctx, T, r, { c: BODY_C, k: BODY_K }, { pupils: 1 }));
+    // 고화질 전용 레이어: 몸통 음영 · 반짝이는 눈동자
+    add(`${T}:shade`, H, ctx => paintSlime(ctx, T, r, { c: BODY_C, k: BODY_K, time: 0 }, { shade: 1 }));
+    add(`${T}:pupilsG`, EH, ctx => paintSlime(ctx, T, r, { c: BODY_C, k: BODY_K, gloss: 1 }, { pupils: 1 }));
     add(`${T}:eyesLod`, EH, ctx => paintSlime(ctx, T, r, { c: BODY_C, k: BODY_K, brow: 'rgba(0,0,0,.55)' }, { eyes: 1, pupils: 1 }));
     if (sp) add(`${T}:spring`, r * 1.3 + 3, ctx => { ctx.strokeStyle = '#fff'; ctx.lineWidth = 2.2; ctx.beginPath(); ctx.ellipse(0, 0, r * 1.2, r * .4, 0, 0, 7); ctx.stroke() }, r * .5 + 3);
     if (T === 'blackhole') {
@@ -44,6 +47,9 @@ export function buildAtlas() {
   add('star', 17, ctx => { const q = 16; ctx.fillStyle = '#fff'; ctx.beginPath(); ctx.moveTo(0, -q); ctx.lineTo(q * .25, -q * .25); ctx.lineTo(q, 0); ctx.lineTo(q * .25, q * .25); ctx.lineTo(0, q); ctx.lineTo(-q * .25, q * .25); ctx.lineTo(-q, 0); ctx.lineTo(-q * .25, -q * .25); ctx.fill() });
   add('glow', 32, ctx => { const g = ctx.createRadialGradient(0, 0, 32 * .3 / 2.4, 0, 0, 32); g.addColorStop(0, '#fff'); g.addColorStop(1, 'rgba(255,255,255,0)'); ctx.fillStyle = g; ctx.beginPath(); ctx.arc(0, 0, 32, 0, 7); ctx.fill() });
   add('beam', 4, ctx => { const g = ctx.createLinearGradient(0, -32, 0, 32); g.addColorStop(0, 'rgba(255,255,255,0)'); g.addColorStop(1, '#fff'); ctx.fillStyle = g; ctx.fillRect(-4, -32, 8, 64) }, 32);
+  // 고화질: 부드러운 그림자 · 충격파 고리 · 가장자리 빛
+  add('shadowSoft', 33, ctx => { const g = ctx.createRadialGradient(0, 0, 0, 0, 0, 32); g.addColorStop(0, 'rgba(0,0,0,1)'); g.addColorStop(.55, 'rgba(0,0,0,.75)'); g.addColorStop(1, 'rgba(0,0,0,0)'); ctx.fillStyle = g; ctx.beginPath(); ctx.arc(0, 0, 32, 0, 7); ctx.fill() });
+  add('softRing', 64, ctx => { const g = ctx.createRadialGradient(0, 0, 0, 0, 0, 63); g.addColorStop(.72, 'rgba(255,255,255,0)'); g.addColorStop(.9, 'rgba(255,255,255,.9)'); g.addColorStop(.95, 'rgba(255,255,255,.6)'); g.addColorStop(1, 'rgba(255,255,255,0)'); ctx.fillStyle = g; ctx.beginPath(); ctx.arc(0, 0, 63, 0, 7); ctx.fill() });
   add('pixel', 2, ctx => { ctx.fillStyle = '#fff'; ctx.fillRect(-2, -2, 4, 4) });
   for (const R of RINGS) add('ring' + R, R + 3, ctx => { ctx.strokeStyle = '#fff'; ctx.lineWidth = 4; ctx.beginPath(); ctx.arc(0, 0, R, 0, 7); ctx.stroke() });
 

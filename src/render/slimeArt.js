@@ -51,6 +51,15 @@ export function paintSlime(ctx, T, r, o, layers) {
     ctx.fillStyle = k; body(r * .14); ctx.fill();
     ctx.fillStyle = c; body(0); ctx.fill();
   }
+  // 고화질: 몸통 음영 (왼쪽 위 하이라이트 · 오른쪽 아래 가장자리 어둡게) — 몸통 모양으로 잘라서 칠한다
+  if (L.shade) {
+    ctx.save(); body(0); ctx.clip();
+    const g = ctx.createRadialGradient(-r * .35, -r * .5, r * .1, -r * .1, -r * .15, r * 1.55);
+    g.addColorStop(0, 'rgba(255,255,255,.38)'); g.addColorStop(.35, 'rgba(255,255,255,.06)'); g.addColorStop(.7, 'rgba(0,0,0,0)'); g.addColorStop(1, 'rgba(0,0,0,.42)');
+    ctx.fillStyle = g; ctx.fillRect(-r * 2, -r * 2, r * 4, r * 4);
+    ctx.strokeStyle = 'rgba(255,255,255,.22)'; ctx.lineWidth = r * .09; ctx.beginPath(); ctx.arc(0, 0, r * .78, Math.PI * 1.08, Math.PI * 1.42); ctx.stroke();
+    ctx.restore();
+  }
   if (L.detail) {
     if (T === 'thorn') { ctx.fillStyle = '#e8ffd0'; for (let i = 0; i < 20; i += 2) { const a = i / 20 * Math.PI * 2; ctx.beginPath(); ctx.arc(Math.cos(a) * r * 1.25, Math.sin(a) * r * 1.25 * .82, r * .08, 0, 7); ctx.fill() } }
     if (T === 'ice') { ctx.fillStyle = 'rgba(220,245,255,.45)'; ctx.beginPath(); ctx.moveTo(-r * .9, r * .3); ctx.lineTo(-r * .3, -r * .6); ctx.lineTo(0, r * .1); ctx.closePath(); ctx.moveTo(r * .2, r * .45); ctx.lineTo(r * .6, -r * .4); ctx.lineTo(r * .9, r * .35); ctx.closePath(); ctx.fill() }
@@ -84,7 +93,8 @@ export function paintSlime(ctx, T, r, o, layers) {
   else {
     const ang = T === 'vamp' || T === 'dragon' || T === 'thorn';
     if (L.eyes) { ctx.fillStyle = '#fff'; ctx.beginPath(); ctx.ellipse(-r * .32 + ex, eY + ey, r * .2, r * (ang ? .18 : .25), ang ? .35 : 0, 0, 7); ctx.ellipse(r * .32 + ex, eY + ey, r * .2, r * (ang ? .18 : .25), ang ? -.35 : 0, 0, 7); ctx.fill() }
-    if (L.pupils) { const px = o.pex != null ? o.pex : ex * 1.6, py = o.pey != null ? o.pey : ey * 1.6; ctx.fillStyle = T === 'vamp' ? '#d0021b' : T === 'dragon' ? '#b34700' : '#111'; ctx.beginPath(); ctx.arc(-r * .32 + px, eY + py + r * .04, r * .11, 0, 7); ctx.arc(r * .32 + px, eY + py + r * .04, r * .11, 0, 7); ctx.fill() }
+    if (L.pupils) { const px = o.pex != null ? o.pex : ex * 1.6, py = o.pey != null ? o.pey : ey * 1.6; ctx.fillStyle = T === 'vamp' ? '#d0021b' : T === 'dragon' ? '#b34700' : '#111'; ctx.beginPath(); ctx.arc(-r * .32 + px, eY + py + r * .04, r * .11, 0, 7); ctx.arc(r * .32 + px, eY + py + r * .04, r * .11, 0, 7); ctx.fill();
+      if (o.gloss) { ctx.fillStyle = 'rgba(255,255,255,.9)'; ctx.beginPath(); ctx.arc(-r * .35 + px, eY + py - r * .01, r * .045, 0, 7); ctx.arc(r * .29 + px, eY + py - r * .01, r * .045, 0, 7); ctx.fill() } }
     if (ang && L.eyes) { ctx.strokeStyle = o.brow || k; ctx.lineWidth = r * .1; ctx.beginPath(); ctx.moveTo(-r * .55 + ex, eY - r * .28); ctx.lineTo(-r * .15 + ex, eY - r * .15); ctx.moveTo(r * .55 + ex, eY - r * .28); ctx.lineTo(r * .15 + ex, eY - r * .15); ctx.stroke() }
   }
   if (T === 'vamp' && L.eyes) { ctx.fillStyle = '#fff'; ctx.beginPath(); ctx.moveTo(-r * .2 + ex, r * .22); ctx.lineTo(-r * .12 + ex, r * .45); ctx.lineTo(-r * .04 + ex, r * .22); ctx.moveTo(r * .04 + ex, r * .22); ctx.lineTo(r * .12 + ex, r * .45); ctx.lineTo(r * .2 + ex, r * .22); ctx.fill() }
