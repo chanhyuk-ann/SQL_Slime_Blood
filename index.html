@@ -206,7 +206,7 @@ const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;'
 // 모드: solo | host | client
 let MODE='solo',ME=0,ROOM=null,NR=null,myPeer=null,isHost=false,LCODE='',myNick='',SLOTS=[null,null,null,null,null,null],NICKS=['','','','','',''],LMS=[];
 let GID=0,EVQ=[],seq=0,netT=0,lobT=0,lastSnap=0,CP={},firstSnap=true,UCH={},UMAP=new Map(),UID=0,FV=false;
-let cmd={g:0,prod:'sw',ba:0,bh:0,bp:0,sm:0};
+let cmd={g:0,prod:'sw',ba:0,bh:0,bp:0,sm:0},FEED=[];
 // 참가자 화면 회전: 내 둥지가 항상 아래쪽에 오도록 방장 좌표를 VROT만큼 돌려서 그린다 (방장·솔로는 0번 자리라 이미 아래쪽)
 let VROT=0;
 function rv(x,y,a=VROT){if(!a)return[x,y];const c=Math.cos(a),s=Math.sin(a),dx=x-CX,dy=y-CY;return[CX+dx*c-dy*s,CY+dx*s+dy*c]}
@@ -230,7 +230,7 @@ function resize(){const st=$('stage');const s=Math.min(st.clientWidth,st.clientH
 new ResizeObserver(resize).observe($('stage'));
 
 function setup(){
-  P=[];U=[];FX=[];SH=[];FL=[];PR=[];UMAP.clear();UCH={};leader=-1;rankT=0;lows=[];gacha=null;time=0;goldT=15;rushSaid=false;EVQ=[];firstSnap=true;
+  P=[];U=[];FX=[];SH=[];FL=[];FEED=[];PR=[];UMAP.clear();UCH={};leader=-1;rankT=0;lows=[];gacha=null;time=0;goldT=15;rushSaid=false;EVQ=[];firstSnap=true;
   for(let i=0;i<N;i++){
     const a=Math.PI/2+i*2*Math.PI/N+VROT,bx=CX+Math.cos(a)*390,by=CY+Math.sin(a)*390,dx=(CX-bx)/390,dy=(CY-by)/390;
     const rx=bx+dx*90,ry=by+dy*90;
@@ -284,7 +284,10 @@ function fx(e){const t=e[0];
   else if(t==='v'){if(e[1]===ME){say('FEVER!!','#ff006e',1.6);shake=14;fanfare();buzz([40,40,80])}}
   else if(t==='fe'){if(e[1]===ME)say('피버 종료','#a89a88',.8)}
   else if(t==='H'){if(e[1]===ME){say('킹슬라임 등장!','#ffd166');shake=Math.max(shake,10);fanfare();buzz(80)}}
-  else if(t==='ls'){if(e[1]!==ME)say(nm(e[1])+' 전설 소환!','#a89a88',1)}
+  else if(t==='ls'){const g=GACHA[e[2]]||GACHA.find(o=>o.r===3),r=g.r,id=e[1];if(id===ME||!P[id])return;
+    // 희귀 이상 소환 알림: 화면 위쪽 알림 줄(최대 4개)에 쌓고, 전설은 큰 문구·효과음까지
+    FEED.unshift({id,r,n:g.n,l:r===3?4.5:3.2});if(FEED.length>4)FEED.length=4;
+    if(r===3){say(nm(id)+' 전설 소환!',COL[id],1.6);fanfare()}else tone(r===2?988:784,.12,'triangle',.05,r===2?1480:1047)}
   else if(t==='g'){if(e[1]===ME&&MODE==='client'&&gacha&&!gacha.rev&&!gacha.g){if(e[2]<0)gacha=null;else gacha.g=GACHA[e[2]]}}
   else if(t==='q'){say((NICKS[e[1]]||CN[e[1]])+' 퇴장 · AI가 이어받음','#a89a88',1.4)}
 }
@@ -302,7 +305,7 @@ function spawn(p,hero,kind,x,y){
 }
 function sCost(p){return Math.min(45,12+p.sum*5)}
 function roll(p){p.sum++;p.pity++;let g;if(p.pity>=10){const L=GACHA.filter(o=>o.r===3);g=L[Math.floor(Math.random()*L.length)]}else{let x=Math.random()*100;g=GACHA.find(o=>(x-=o.w)<0)||GACHA[0]}if(g.r===3)p.pity=0;return g}
-function grant(p,g){for(let i=0;i<(g.c||1);i++)spawn(p,g.t==='rainbow',g.t);if(g.r===3){p.legends++;ev(['ls',p.id])}}
+function grant(p,g){for(let i=0;i<(g.c||1);i++)spawn(p,g.t==='rainbow',g.t);if(g.r===3)p.legends++;if(g.r>=1)ev(['ls',p.id,GACHA.indexOf(g)])}
 function remoteSummon(p){const c=sCost(p);if(p.pts<c){ev(['g',p.id,-1]);return}p.pts-=c;const g=roll(p);p.summons++;grant(p,g);ev(['g',p.id,GACHA.indexOf(g)])}
 function summon(){const me=P[ME];if(!running||gacha||!me||ME<0||me.pts<sCost(me))return;initAudio();
   if(MODE==='client'){cmd.sm++;pushCmd();gacha={t:1,g:null,tick:0,i:0,rev:0,wait:0};return}
@@ -539,6 +542,7 @@ function fxStep(dt){
   for(const f of FL){f.l-=dt;f.y-=50*dt}FL=FL.filter(f=>f.l>0);if(FL.length>40)FL.splice(0,FL.length-40);
   for(const s of SH)s.l-=dt;SH=SH.filter(s=>s.l>0);
   if(ripple){ripple.l-=dt;if(ripple.l<=0)ripple=null}
+  for(const f of FEED)f.l-=dt;FEED=FEED.filter(f=>f.l>0);
   if(toastT>0)toastT-=dt;shake*=Math.pow(.02,dt);if(shake<.3)shake=0;sndT-=dt;
 }
 
@@ -693,6 +697,18 @@ function draw(){
     ctx.font='40px "Black Han Sans"';ctx.lineWidth=6;ctx.strokeStyle='#000';ctx.strokeText(g.n,50,16);ctx.fillStyle=col;ctx.fillText(g.n,50,16);
     drawSlime({fake:1,p:Math.max(0,ME),ty:g.t,x:-170,y:12,r:(g.t==='rainbow'?15:TY[g.t].r)*(g.t==='blackhole'||g.t==='rainbow'?1.9:2.4),fx:1,fy:.4,wob:time*6,hit:0,sl:0,pop:0,hero:g.t==='rainbow',hp:1,max:1});
     ctx.restore();ctx.globalAlpha=1}
+  // 소환 알림 줄 (화면 위쪽, 회전과 무관하게 화면 기준)
+  ctx.textAlign='left';ctx.textBaseline='middle';
+  FEED.forEach((f,i)=>{const y=52+i*62,a=Math.min(1,f.l*2,(f.r===3?4.5:3.2)-f.l<.15?((f.r===3?4.5:3.2)-f.l)/.15:1);
+    const who=nm(f.id),rt=RAR[f.r].replace(/★/g,'').trim(),txt=' '+rt+' '+f.n;
+    ctx.font='bold 34px "Noto Sans KR"';const w1=ctx.measureText(who).width;ctx.font='34px "Black Han Sans"';const w2=ctx.measureText(txt).width;
+    const w=w1+w2+80,x=CX-w/2;ctx.globalAlpha=a*.9;ctx.fillStyle='rgba(10,8,6,.85)';ctx.beginPath();ctx.roundRect?ctx.roundRect(x,y-27,w,54,27):ctx.rect(x,y-27,w,54);ctx.fill();
+    let rc=RARC[f.r];if(rc==='rainbow'){rc=ctx.createLinearGradient(x,0,x+w,0);for(let j=0;j<6;j++)rc.addColorStop(j/5,`hsl(${(time*200+j*60)%360},90%,62%)`)}
+    ctx.strokeStyle=rc;ctx.lineWidth=4;ctx.stroke();ctx.globalAlpha=a;
+    ctx.fillStyle=COL[f.id];ctx.beginPath();ctx.arc(x+30,y,11,0,7);ctx.fill();
+    ctx.font='bold 34px "Noto Sans KR"';ctx.fillStyle='#fff';ctx.fillText(who,x+52,y+1);
+    ctx.font='34px "Black Han Sans"';ctx.fillStyle=rc;ctx.fillText(txt,x+52+w1,y+1)});
+  ctx.globalAlpha=1;ctx.textAlign='center';
   if(toastT>0){const k=Math.min(1,toastT*2),sc=1+Math.max(0,toastT-1.1)*2;
     ctx.save();ctx.globalAlpha=k;ctx.translate(CX,CY+30);ctx.scale(sc,sc);ctx.font='58px "Black Han Sans"';ctx.lineWidth=8;ctx.strokeStyle='#000';
     ctx.strokeText(toast,0,0);ctx.fillStyle=toastC;ctx.fillText(toast,0,0);ctx.restore()}
