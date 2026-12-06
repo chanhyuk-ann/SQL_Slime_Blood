@@ -73,7 +73,8 @@ canvas{display:block;touch-action:none;border-radius:50%}
 .mp{margin-top:18px;padding-top:14px;border-top:1px solid #3a2e22}
 .mp .or{font-size:13px;color:var(--dim);margin:0 0 8px}
 .mp input{font:16px "Noto Sans KR";background:#1d1813;color:var(--ink);border:1px solid #4a3d30;border-radius:10px;padding:10px 12px;min-height:44px;width:100%}
-.mp input:focus{outline:2px solid var(--me);outline-offset:1px}
+#lnickrow input{font:16px "Noto Sans KR";background:#1d1813;color:var(--ink);border:1px solid #4a3d30;border-radius:10px;padding:8px 12px;min-height:44px;width:100%}
+.mp input:focus,#lnickrow input:focus{outline:2px solid var(--me);outline-offset:1px}
 .mrow{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:6px;margin-top:6px}
 .btn2{font:16px/1 "Black Han Sans",sans-serif;background:#2a3f6b;color:#fff;border:0;border-radius:10px;padding:0 16px;min-height:44px;cursor:pointer}
 .btn2:disabled{opacity:.5}
@@ -121,6 +122,7 @@ canvas{display:block;touch-action:none;border-radius:50%}
 <p style="font-size:12.5px">친구에게 이 페이지와 방 코드를 알려주세요</p>
 <button class="btn2" id="linv">초대 링크 복사</button><p class="linfo" id="linfo"></p>
 <ul class="res" id="lslots"></ul>
+<div class="mrow" id="lnickrow"><input id="lnick" maxlength="8" placeholder="내 닉네임" autocomplete="off" enterkeyhint="done"><button class="btn2" id="lnickok">이름 변경</button></div>
 <div id="lhost"><p style="font-size:12.5px">빈자리는 위에서 고른 난이도의 AI가 채워요</p><button class="btn" id="lgo">게임 시작</button></div>
 <p id="lwait" style="margin-top:12px">방장이 시작하기를 기다리는 중…</p>
 <button class="btn2" id="lleave" style="margin-top:10px">나가기</button>
@@ -821,7 +823,7 @@ async function enterRoom(code,host){
   NR.on('go',m=>{if(!isHost&&!m.isMe)onGo(m.data)});
   NR.on('st',m=>{if(MODE==='client'&&!m.isMe)applyMeta(m.data)});
   NR.on('su',m=>{if(MODE==='client'&&!m.isMe)onUnits(m.data)});
-  $('start').hidden=true;$('lobby').hidden=false;$('lcode').textContent=LCODE;renderLobby();
+  $('start').hidden=true;$('lobby').hidden=false;$('lcode').textContent=LCODE;$('lnick').value=myNick;renderLobby();
 }
 function onPeersChange(ch){
   if(!myPeer){const m=ch.peers.find(p=>p.isMe&&p.sameTab);if(m){myPeer=m.peer;if(isHost){SLOTS[0]=myPeer;NICKS[0]=myNick}}}
@@ -867,6 +869,12 @@ function onGo(d){
   lastSnap=performance.now();beginLocal();if(ME<0)say('관전 모드','#a89a88',1.6);
 }
 function pushCmd(){if(MODE!=='client'||!NR||!P[ME])return;NR.presence({cmd:{...cmd,R:P[ME].R.map(r=>rv(r.x,r.y,-VROT).map(Math.round))}}).catch(()=>{})}
+// 대기실에서 닉네임 바꾸기: 방장은 직접 반영·방송, 참가자는 presence로 방장에게 알림 (게임 중에는 바꾸지 않음)
+function renameInLobby(){if(!NR||running)return;const v=($('lnick').value||'').trim().slice(0,8);if(!v||v===myNick){$('lnick').value=myNick;return}
+  myNick=v;$('nick').value=v;try{localStorage.setItem('sb-nick',v)}catch(e){}
+  NR.presence({nick:v,host:isHost?1:0}).catch(()=>{});
+  if(isHost){const i=SLOTS.indexOf(myPeer);if(i>=0)NICKS[i]=v;broadcastLobby()}
+  $('lnick').blur();renderLobby();tone(740,.05,'triangle',.05)}
 function leaveRoom(){running=false;if(NR)NR.leave().catch(()=>{});NR=null;isHost=false;MODE='solo';ME=0;GID=0;VROT=0;
   $('lobby').hidden=true;$('end').hidden=true;$('start').hidden=false;setup();ui();
   try{if(location.search.includes('room='))history.replaceState(null,'',location.pathname)}catch(e){}$('joinRoom').classList.remove('hot')}
@@ -889,6 +897,7 @@ for(const id of['uA','uH','uP'])$(id).onclick=e=>{const k=e.currentTarget.datase
 $('diff').onclick=e=>{const b=e.target.closest('button');if(!b)return;diff=+b.dataset.d;for(const x of $('diff').children)x.classList.toggle('on',x===b)};
 $('go').onclick=start;
 $('again').onclick=()=>{if(MODE==='host')hostStart();else start()};
+$('lnickok').onclick=renameInLobby;$('lnick').onkeydown=e=>{if(e.key==='Enter')renameInLobby()};
 $('endleave').onclick=leaveRoom;$('lleave').onclick=leaveRoom;$('lgo').onclick=hostStart;
 $('mkRoom').onclick=()=>enterRoom(genCode(),true);
 $('joinRoom').onclick=()=>enterRoom(($('code').value||'').trim().toUpperCase(),false);
