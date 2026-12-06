@@ -205,6 +205,12 @@ const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;'
 let MODE='solo',ME=0,ROOM=null,NR=null,myPeer=null,isHost=false,LCODE='',myNick='',SLOTS=[null,null,null,null,null,null],NICKS=['','','','','',''],LMS=[];
 let GID=0,EVQ=[],seq=0,netT=0,lobT=0,lastSnap=0,CP={},firstSnap=true,UCH={},UMAP=new Map(),UID=0,FV=false;
 let cmd={g:0,prod:'sw',ba:0,bh:0,bp:0,sm:0};
+// 참가자 화면 회전: 내 둥지가 항상 아래쪽에 오도록 방장 좌표를 VROT만큼 돌려서 그린다 (방장·솔로는 0번 자리라 이미 아래쪽)
+let VROT=0;
+function rv(x,y,a=VROT){if(!a)return[x,y];const c=Math.cos(a),s=Math.sin(a),dx=x-CX,dy=y-CY;return[CX+dx*c-dy*s,CY+dx*s+dy*c]}
+function rotEv(e){const t=e[0],o=e.slice(),r=i=>{[o[i],o[i+1]]=rv(+o[i],+o[i+1])};
+  if(t==='d'||t==='x'||t==='h'||t==='i'||t==='k')r(1);else if(t==='f'){r(1);r(3)}else if(t==='t')r(2);else if(t==='b')for(let i=1;i+1<o.length;i+=2)r(i);
+  return o}
 let P=[],U=[],FX=[],SH=[],FL=[],PR=[],S=[],time=0,running=false,last=0,scale=1,diff=1,ripple=null,sel='all';
 let leadR=1,leader=-1,rankT=0,lows=[],gacha=null,shake=0,goldT=15,toast='',toastT=0,toastC='#ffd166',rushSaid=false,sndT=0;
 const nm=i=>i===ME?'나':(P[i]&&P[i].nick)||CN[i]||'?';
@@ -224,13 +230,13 @@ new ResizeObserver(resize).observe($('stage'));
 function setup(){
   P=[];U=[];FX=[];SH=[];FL=[];PR=[];UMAP.clear();UCH={};leader=-1;rankT=0;lows=[];gacha=null;time=0;goldT=15;rushSaid=false;EVQ=[];firstSnap=true;
   for(let i=0;i<N;i++){
-    const a=Math.PI/2+i*2*Math.PI/N,bx=CX+Math.cos(a)*390,by=CY+Math.sin(a)*390,dx=(CX-bx)/390,dy=(CY-by)/390;
+    const a=Math.PI/2+i*2*Math.PI/N+VROT,bx=CX+Math.cos(a)*390,by=CY+Math.sin(a)*390,dx=(CX-bx)/390,dy=(CY-by)/390;
     const rx=bx+dx*90,ry=by+dy*90;
     P.push({id:i,bx,by,dx,dy,R:[{x:rx-dy*40,y:ry+dx*40},{x:rx+dy*40,y:ry-dx*40}],kills:0,pts:0,lv:{atk:0,hp:0,prod:0},
       spawn:0,heroNext:30,ai:1+Math.random()*2,tower:0,sum:0,pity:0,prod:PRODS[Math.floor(Math.random()*3)],tog:0,
       human:false,nick:'',combo:0,comboT:0,best:0,fever:0,feverT:0,fc:0,caps:0,summons:0,legends:0,gk:0});
   }
-  S=SHR.map((s,i)=>{const a=Math.PI/2+Math.PI/6+i*2*Math.PI/3+Math.PI/3;return{...s,x:CX+Math.cos(a)*215,y:CY+Math.sin(a)*215,own:-1,cap:-1,prog:0}});
+  S=SHR.map((s,i)=>{const a=Math.PI/2+Math.PI/6+i*2*Math.PI/3+Math.PI/3+VROT;return{...s,x:CX+Math.cos(a)*215,y:CY+Math.sin(a)*215,own:-1,cap:-1,prog:0}});
 }
 const has=(pid,k)=>S.some(s=>s.k===k&&s.own===pid);
 function cost(p,k){return 5+p.lv[k]*5}
@@ -467,8 +473,8 @@ function applyMeta(m){
     p.kills=a[0]|0;p.pts=a[1]|0;p.lv.atk=a[2]|0;p.lv.hp=a[3]|0;p.lv.prod=a[4]|0;if(i!==ME)p.prod=PRODS[a[5]]||'sw';p.pity=a[6]|0;p.sum=a[7]|0;
     p.combo=a[8]|0;p.comboT=(a[9]|0)/10;p.fever=a[10]|0;p.feverT=(a[11]|0)/10;p.best=a[12]|0;p.fc=a[13]|0;p.caps=a[14]|0;p.summons=a[15]|0;p.legends=a[16]|0;p.gk=a[17]|0;p.human=!!a[18]});
   if(Array.isArray(m.S))S.forEach((s,i)=>{const a=m.S[i];if(Array.isArray(a)){s.own=a[0]|0;s.cap=a[1]|0;s.prog=(a[2]|0)/100}});
-  PR=[];if(Array.isArray(m.pr))for(let i=0;i+1<m.pr.length;i+=2)PR.push({x:+m.pr[i],y:+m.pr[i+1]});
-  if(Array.isArray(m.e))for(const e of m.e){if(Array.isArray(e)&&typeof e[0]==='string')try{fx(e)}catch(_){}}
+  PR=[];if(Array.isArray(m.pr))for(let i=0;i+1<m.pr.length;i+=2){const[x,y]=rv(+m.pr[i],+m.pr[i+1]);PR.push({x,y})}
+  if(Array.isArray(m.e))for(const e of m.e){if(Array.isArray(e)&&typeof e[0]==='string')try{fx(rotEv(e))}catch(_){}}
   if(!m.r&&running)finish();
 }
 function onUnits(d){
@@ -478,7 +484,7 @@ function onUnits(d){
   const str=c.p.join('');for(const k in UCH)if(+k<=q)delete UCH[k];
   const seen=new Set();
   for(let i=0;i+8<=str.length;i+=8){const a=d24(str,i),b=d24(str,i+4);if(a<0||b<0)continue;
-    const id=a>>>12,x=((a>>2)&1023)/1.023,sl=(a>>1)&1,sq=a&1,y=(b>>14)/1.023,p=(b>>11)&7,ty=TYL[(b>>7)&15]||'sw',h=(b>>3)&15;
+    const id=a>>>12,[x,y]=rv(((a>>2)&1023)/1.023,(b>>14)/1.023),sl=(a>>1)&1,sq=a&1,p=(b>>11)&7,ty=TYL[(b>>7)&15]||'sw',h=(b>>3)&15;
     seen.add(id);let u=UMAP.get(id);
     if(!u||u.ty!==ty||u.p!==p){u={id,p,ty,x,y,gx:x,gy:y,hp:h,max:15,r:ty==='rainbow'?15:ty==='hero'?13:ty==='gold'?11:(TY[ty]&&TY[ty].r)||7,
         hero:ty==='hero'||ty==='rainbow',gold:ty==='gold',fx:0,fy:1,wob:Math.random()*6,hit:0,pop:firstSnap?0:.32,sl,sq};
@@ -740,7 +746,7 @@ function finish(lost){
   setTimeout(()=>{$('end').hidden=false},pos===1?900:300);
 }
 function beginLocal(){$('start').hidden=true;$('end').hidden=true;$('lobby').hidden=true;running=true;say('전투 시작!','#fff',1.4);tone(440,.12);setTimeout(()=>tone(880,.2),120);ui()}
-function start(){initAudio();MODE='solo';ME=0;setup();P[0].human=true;P[0].prod=document.querySelector('#prod .sel').dataset.t;beginLocal()}
+function start(){initAudio();MODE='solo';ME=0;VROT=0;setup();P[0].human=true;P[0].prod=document.querySelector('#prod .sel').dataset.t;beginLocal()}
 
 // ---- 멀티플레이: 방과 대기실 ----
 function merr(t){$('merr').textContent=t}
@@ -845,7 +851,7 @@ function renderLobby(){
 }
 function hostStart(){
   if(!isHost||!NR)return;initAudio();
-  GID=1+Math.floor(Math.random()*1e6);MODE='host';ME=0;setup();CP={};
+  GID=1+Math.floor(Math.random()*1e6);MODE='host';ME=0;VROT=0;setup();CP={};
   P.forEach((p,i)=>{p.human=!!SLOTS[i];p.nick=NICKS[i]||''});P[0].human=true;P[0].nick=myNick;
   P[0].prod=document.querySelector('#prod .sel').dataset.t;
   NR.emit('go',{gid:GID,slots:SLOTS,nicks:NICKS,diff}).catch(()=>{});
@@ -854,14 +860,14 @@ function hostStart(){
 function onGo(d){
   if(!d||!Array.isArray(d.slots))return;GID=d.gid|0;diff=[0,1,2].includes(d.diff)?d.diff:1;
   SLOTS=d.slots.map(s=>typeof s==='string'?s:null);NICKS=(d.nicks||[]).map(s=>typeof s==='string'?s.slice(0,8):'');
-  MODE='client';ME=SLOTS.indexOf(myPeer);setup();
+  MODE='client';ME=SLOTS.indexOf(myPeer);VROT=ME>0?-ME*2*Math.PI/N:0;setup();
   P.forEach((p,i)=>{p.human=!!SLOTS[i];p.nick=NICKS[i]||''});
   const pr=document.querySelector('#prod .sel').dataset.t;if(P[ME])P[ME].prod=pr;
   cmd={g:GID,prod:pr,ba:0,bh:0,bp:0,sm:0};pushCmd();
   lastSnap=performance.now();beginLocal();if(ME<0)say('관전 모드','#a89a88',1.6);
 }
-function pushCmd(){if(MODE!=='client'||!NR||!P[ME])return;NR.presence({cmd:{...cmd,R:P[ME].R.map(r=>[Math.round(r.x),Math.round(r.y)])}}).catch(()=>{})}
-function leaveRoom(){running=false;if(NR)NR.leave().catch(()=>{});NR=null;isHost=false;MODE='solo';ME=0;GID=0;
+function pushCmd(){if(MODE!=='client'||!NR||!P[ME])return;NR.presence({cmd:{...cmd,R:P[ME].R.map(r=>rv(r.x,r.y,-VROT).map(Math.round))}}).catch(()=>{})}
+function leaveRoom(){running=false;if(NR)NR.leave().catch(()=>{});NR=null;isHost=false;MODE='solo';ME=0;GID=0;VROT=0;
   $('lobby').hidden=true;$('end').hidden=true;$('start').hidden=false;setup();ui()}
 
 // ---- 입력 ----
