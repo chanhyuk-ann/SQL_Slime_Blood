@@ -10,13 +10,14 @@ import { W, CX, CY, ARENA, GAME, COL, DARK, LIGHT, TY, GACHA, RAR, RARC, EMO, EM
 import { G, nm } from '../state.js';
 import { buildAtlas, RINGS, WING_FRAMES } from './atlas.js';
 import { CanvasSprite } from './canvasSprite.js';
-import { drawSlimeCanvas, unitR } from './slimeArt.js';
+import { drawSlimeCanvas, unitR, vs } from './slimeArt.js';
+import { PRISM_F, SHEEN_F, CAPE_F, DISK_F, CROWN_Y, GEMS } from './legendArt.js';
 import { col, hue62, hue60a } from './color.js';
 
 const TAU = Math.PI * 2;
 
 export async function createRenderer(cv, opts = {}) {
-  let HQ = opts.quality !== 'lo'; // 고화질: 음영·부드러운 그림자·충격파·바닥 질감·먼지·부드러운 흔들림 / 저화질: 원래 모양 + 내부 해상도 1배
+  let HQ = opts.quality !== 'lo'; G.LQ = !HQ; // 고화질: 음영·부드러운 그림자·충격파·바닥 질감·먼지·부드러운 흔들림 / 저화질: 원래 모양 + 내부 해상도 1배
   const dpr0 = () => Math.min(devicePixelRatio || 1, 2);
   const app = new Application();
   await app.init({ canvas: cv, width: 300, height: 300, resolution: dpr0(), autoDensity: true, background: '#120f0c', antialias: true, autoStart: false, sharedTicker: false, preference: 'webgl', powerPreference: 'high-performance' }); // 휴대폰은 GPU가 하나라 영향 없음 · 노트북은 외장 GPU로 끊김 방지
@@ -34,7 +35,7 @@ export async function createRenderer(cv, opts = {}) {
     if (!tex[`${T}:body:0`]) continue;
     const nf = tex[`${T}:body:1`] ? WING_FRAMES : 1;
     TI[T] = {
-      rc: unitR(T) * 1.35, sp: !!(TY[T] && TY[T].sp), nf,
+      rc: unitR(T) * 1.35 * vs(T), sp: !!(TY[T] && TY[T].sp), nf,
       body: Array.from({ length: nf }, (_, f) => tex[`${T}:body:${f}`]),
       detail: [tex[`${T}:detail:0`], tex[`${T}:detail:1`] || tex[`${T}:detail:0`]],
       shade: tex[`${T}:shade`], pupilsG: tex[`${T}:pupilsG`],
@@ -269,29 +270,38 @@ export async function createRenderer(cv, opts = {}) {
     const T = u.ty, A = TI[T];
     if (!A) return;
     const bh = T === 'blackhole', gh = T === 'ghost', rb = T === 'rainbow';
-    let r = u.r * 1.35;
+    let r = u.r * 1.35 * vs(T);
     const meFV = u.p === G.ME && FV;
     if (meFV) r *= 1.15;
     const sc = r / A.rc, x = u.x, y = u.y;
-    const b = gh ? 0 : Math.sin(u.wob + time * 5), sx = 1 + .14 * b, sy = 1 - .14 * b;
-    const hop = gh ? r * (.35 + .18 * Math.sin(time * 3 + u.x * .1)) : Math.abs(Math.sin(u.wob * .5)) * r * .35;
+    const b = gh ? 0 : Math.sin(u.wob + time * 5) * (bh ? .35 : 1), sx = 1 + .14 * b, sy = 1 - .14 * b;
+    const hop = gh ? r * (.35 + .18 * Math.sin(time * 3 + u.x * .1)) : Math.abs(Math.sin(u.wob * .5)) * r * (bh ? .12 : rb ? .22 : .35);
     const hue = rb ? (time * 140 + u.x) % 360 : 0;
     if (u.gold) { const s = (r * 2.2 + Math.sin(time * 8) * 3) / 32; put(LU, tex.circle, x, y, s, s, GOLDA, .25) }
     if (u.hero || bh || T === 'dragon' || T === 'bolt') {
       const gc = rb ? hue60a(hue) : GLOW[T] || GLOW.hero, s = r * 2.4 * (1 + .065 * Math.sin(time * 6)) / 32;
       put(LG, tex.glow, x, y, s, s, gc, gc.a);
     }
+    if (rb) legendBack(u, x, y - hop, r, sc, hue, time);
+    else if (bh) holeBack(u, x, y - hop, r, sc, time);
     if (meFV) { const s = r * 1.7 / 32; put(LU, tex.circle, x, y, s, s, PINK, .22) }
     if (!LOD2) { if (HQ) put(LU, tex.shadowSoft, x, y + r * .62, r * 1.2 * sx / 32, r * .4 / 32, BLACK, .5); else put(LU, tex.circle, x, y + r * .62, r * .95 * sx / 32, r * .28 / 32, BLACK, .3) }
     if (A.sp) put(LU, A.spring, x, y + r * .62, sc, sc, COLc[u.p] || WHITE, .85);
-    if (bh) { const rot = time * 1.5; put(LU, tex['bh:rings'], x, y, sc, sc, WHITE, 1, rot); put(LU, tex['bh:ring1'], x, y, sc, sc, COLc[u.p] || WHITE, 1, rot) }
     const q = u.pop > 0 ? 1 - u.pop / .32 : 1, ps = q < .65 ? .3 + q / .65 * .9 : 1.2 - (q - .65) / .35 * .2;
     const kx = sc * sx * ps, ky = sc * sy * ps, by = y - hop;
+    if (bh) { const df = ((time * 12) | 0) % DISK_F; put(LU, tex['bh:diskB:' + df], x, by, sc * ps, sc * ps, WHITE, 1); put(LU, tex['bh:teamB'], x, by, sc * ps, sc * ps, COLc[u.p] || WHITE, .9) }
+    if (rb) { const cf = ((time * 7 + u.id) | 0) % CAPE_F; put(LU, tex['rb:cape:' + cf], x, by, kx, ky, COLc[u.p] || WHITE, 1); put(LU, tex['rb:trim:' + cf], x, by, kx, ky, WHITE, 1) }
     let f = 0;
     if (A.nf > 1) { const ph = gh ? time * 8 : time * 14 + u.x; f = Math.floor((((ph / TAU) % 1) + 1) % 1 * A.nf) % A.nf }
-    const tint = u.hit > 0 ? WHITE : rb ? hue62(hue) : T === 'heal' ? LIGHTc[u.p] : bh ? BHc : T === 'bomb' ? BOMBc : COLc[u.p] || WHITE;
-    put(LU, A.body[f], x, by, kx, ky, tint, 1);
-    if (HQ && !LOD1) put(LU, A.shade, x, by, kx, ky, WHITE, 1);
+    const hit = u.hit > 0;
+    if (rb && !hit) put(LU, tex['rb:prism:' + (((time * 6 + u.x * .01) | 0) % PRISM_F)], x, by, kx, ky, WHITE, 1);
+    else if (bh && !hit) put(LU, tex['bh:core'], x, by, kx, ky, WHITE, 1);
+    else {
+      const tint = hit ? WHITE : rb ? hue62(hue) : T === 'heal' ? LIGHTc[u.p] : bh ? BHc : T === 'bomb' ? BOMBc : COLc[u.p] || WHITE;
+      put(LU, A.body[f], x, by, kx, ky, tint, 1);
+    }
+    if (HQ && !LOD1 && !bh) put(LU, A.shade, x, by, kx, ky, WHITE, 1);
+    if (rb && HQ) { const st = (time + u.id * .37) % 2.4; if (st < .5) put(LU, tex['rb:sheen:' + ((st / .5 * SHEEN_F) | 0)], x, by, kx, ky, WHITE, .85) }
     if (A.team) put(LU, A.team, x, by, kx, ky, COLc[u.p] || WHITE, 1);
     if (u.sl > 0) put(LU, A.slow, x, by, kx, ky, WHITE, 1);
     const df = T === 'bomb' ? (Math.sin(time * 30) > 0 ? 0 : 1) : bh ? (Math.sin(time * 5) > 0 ? 0 : 1) : 0;
@@ -302,10 +312,63 @@ export async function createRenderer(cv, opts = {}) {
       put(LU, A.eyes, x + ex, by + ey, kx, ky, WHITE, 1);
       if (!bh && !gh) put(LU, HQ ? A.pupilsG : A.pupils, x + ex * 1.6, by + ey * 1.6, kx, ky, WHITE, 1);
     }
+    if (rb) legendFront(u, x, by, r, kx, ky, A.rc, hue, time);
+    else if (bh) holeFront(u, x, by, r, sc * ps, kx, ky, time);
     if (u.hero || u.gold || bh || T === 'dragon') {
-      const hx = x - 16, hy = y - u.r * 1.9 - 10;
-      put(LH, PIX0, hx, hy, 32 / 3, 4 / 3, BLACK, .67);
-      put(LH, PIX0, hx, hy, 32 * Math.max(0, u.hp / u.max) / 3, 4 / 3, COLc[u.p] || WHITE, 1);
+      const lg = rb || bh, w = lg ? 48 : 32, hx = x - w / 2, hy = lg ? y - r * (rb ? 2.0 : 1.62) - 6 : y - u.r * 1.9 - 10, hh = lg ? 5 : 4;
+      put(LH, PIX0, hx, hy, w / 3, hh / 3, BLACK, .67);
+      put(LH, PIX0, hx, hy, w * Math.max(0, u.hp / u.max) / 3, hh / 3, COLc[u.p] || WHITE, 1);
+    }
+  }
+  // ---- 전설 슬라임 장식 (아틀라스 텍스처 + 풀 파티클만 사용, 매 프레임 할당 없음) ----
+  const PURP = col('#b388ff'), CYAN = col('#4de1ff'), PALE = col('#efe4ff'), GEMC = col('#fff6d0');
+  function legendBack(u, x, by, r, sc, hue, time) {
+    // 무지개 후광 고리 (회전) · 발밑 빛 고리 · 두 번째 프리즘 빛 (고화질)
+    const hs = r * 1.42 / 56 * (1 + .04 * Math.sin(time * 3 + u.id));
+    put(LG, tex['rb:halo'], x, by - r * .12, hs, hs, WHITE, HQ ? .55 : .4, time * .9 + u.id);
+    const gs = r * 1.55 / 63;
+    put(LG, tex.softRing, x, u.y + r * .62, gs, gs * .36, hue62((hue + 180) % 360), .75);
+    if (HQ) { const s = r * 3.2 * (1 + .08 * Math.sin(time * 2.3 + u.id)) / 32, c = hue62((hue + 120) % 360); put(LG, tex.glow, x, by, s, s, c, .22) }
+  }
+  function legendFront(u, x, by, r, kx, ky, rc, hue, time) {
+    put(LU, tex['rb:crown'], x, by + CROWN_Y * rc * ky, kx, ky, WHITE, 1);
+    // 보석 반짝임
+    const ng = HQ ? GEMS.length : 3;
+    for (let i = 0; i < ng; i++) {
+      const g = GEMS[i], k = Math.sin(time * 2.6 + i * 2.1 + u.id), a = k > 0 ? k * k * k * k : 0;
+      if (a < .05) continue;
+      const s = r * .2 * g[2] * (.5 + a) / 16;
+      put(LA, tex.star, x + g[0] * rc * kx, by + g[1] * rc * ky, s, s, GEMC, a, time * 1.5 + i);
+    }
+    // 궤도를 도는 별
+    const n = HQ ? 6 : 3, cy = by - r * .25;
+    for (let i = 0; i < n; i++) {
+      const a = time * 1.7 + i * TAU / n + u.id, d = Math.sin(a), s = r * .2 * (1 + .35 * d) / 16;
+      put(LA, tex.star, x + Math.cos(a) * r * 1.4, cy + d * r * .42, s, s, hue62((hue + i * 60) % 360), d > 0 ? 1 : .4, a * 2);
+    }
+  }
+  function holeBack(u, x, by, r, sc, time) {
+    // 끌어당김 범위(시뮬레이션 140과 같음) · 안쪽으로 조여드는 고리 · 중력 렌즈 고리
+    put(LG, tex.ring150, x, u.y, 140 / 150, 140 / 150, PURP, .08 + .05 * Math.sin(time * 3 + u.id));
+    for (let k = 0, n = HQ ? 3 : 1; k < n; k++) {
+      const ph = (time * .5 + k / n + u.id * .13) % 1, R = 140 - ph * (140 - r * 1.1), B = R > 60 ? 150 : 60;
+      put(LG, tex['ring' + B], x, u.y, R / B, R / B, k % 2 ? CYAN : PURP, Math.sin(ph * Math.PI) * .38);
+    }
+    const lp = 1 + .07 * Math.sin(time * 4 + u.id);
+    put(LG, tex.softRing, x, by, r * 1.32 * lp / 63, r * 1.32 * lp / 63, PURP, .7);
+    if (HQ) { const s = r * 1.62 * (2 - lp) / 63; put(LG, tex.softRing, x, by, s, s, CYAN, .4); put(LG, tex.softRing, x, by, r * 2.25 / 63, r * 2.25 * .34 / 63, PALE, .25 + .1 * Math.sin(time * 6)) }
+  }
+  function holeFront(u, x, by, r, s, kx, ky, time) {
+    const df = ((time * 12) | 0) % DISK_F;
+    put(LU, tex['bh:diskF:' + df], x, by, s, s, WHITE, .92);
+    put(LU, tex['bh:teamF'], x, by, s, s, COLc[u.p] || WHITE, .9);
+    put(LA, tex['bh:rim'], x, by, kx, ky, WHITE, .65 + .3 * Math.sin(time * 5 + u.id));
+    // 안쪽으로 감겨 들어가는 입자 (해석식, 할당 없음)
+    const n = HQ ? 16 : 6;
+    for (let i = 0; i < n; i++) {
+      const ph = (time * .42 + i / n + u.id * .07) % 1, R = r * (1.0 + 2.6 * (1 - ph)), a = i * 2.39996 + ph * 7 + u.id;
+      const d = (1.2 + 1.4 * (1 - ph)) / 4;
+      put(LA, tex.dot, x + Math.cos(a) * R, by + Math.sin(a) * R * .38, d, d, i % 3 === 0 ? CYAN : i % 3 === 1 ? PURP : PALE, Math.sin(ph * Math.PI) * .95);
     }
   }
   function drawUnits() {
@@ -314,7 +377,7 @@ export async function createRenderer(cv, opts = {}) {
     late.length = 0;
     for (let i = 0; i < n; i++) {
       const u = U[i];
-      if (u.hero || u.gold) { late.push(u); continue }
+      if (u.hero || u.gold || u.ty === 'blackhole') { late.push(u); continue }
       let k = (u.y / 4) | 0; if (k < 0) k = 0; else if (k >= NB) k = NB - 1;
       buckets[k].push(u);
     }
@@ -484,7 +547,10 @@ export async function createRenderer(cv, opts = {}) {
         ctx.globalAlpha = .9; ctx.fillStyle = 'rgba(10,8,6,.85)'; ctx.beginPath(); ctx.roundRect ? ctx.roundRect(x, y - 27, w, 54, 27) : ctx.rect(x, y - 27, w, 54); ctx.fill();
         let rc = RARC[f.r];
         if (rc === 'rainbow') { rc = ctx.createLinearGradient(x, 0, x + w, 0); for (let j = 0; j < 6; j++) rc.addColorStop(j / 5, `hsl(${(time * 200 + j * 60) % 360},90%,62%)`) }
-        ctx.strokeStyle = rc; ctx.lineWidth = 4; ctx.stroke(); ctx.globalAlpha = 1;
+        // 전설: 배너가 떠 있는 동안 맨 위에 고정, 두꺼운 무지개 테두리가 빛난다
+        const pin = f.pin > 0;
+        if (pin && HQ) { ctx.shadowColor = `hsl(${(time * 300) % 360},95%,62%)`; ctx.shadowBlur = 16 }
+        ctx.strokeStyle = rc; ctx.lineWidth = pin ? 7 : 4; ctx.stroke(); ctx.shadowBlur = 0; ctx.globalAlpha = 1;
         ctx.fillStyle = COL[f.id]; ctx.beginPath(); ctx.arc(x + 30, y, 11, 0, 7); ctx.fill();
         ctx.font = 'bold 34px "Noto Sans KR"'; ctx.fillStyle = '#fff'; ctx.fillText(who, x + 52, y + 1);
         ctx.font = '34px "Black Han Sans"'; ctx.fillStyle = rc; ctx.fillText(txt, x + 52 + w1, y + 1);
@@ -542,6 +608,6 @@ export async function createRenderer(cv, opts = {}) {
     renderer.render(app.stage);
   }
 
-  function setQuality(q) { const hq = q !== 'lo'; if (hq === HQ) return; HQ = hq; bgKey = null; resize(sizePx) }
+  function setQuality(q) { const hq = q !== 'lo'; if (hq === HQ) return; HQ = hq; G.LQ = !HQ; bgKey = null; resize(sizePx) }
   return { draw, resize, app, setQuality, quality: () => HQ ? 'hi' : 'lo', stats: () => ({ units: LU.pc.particleChildren.length, fx: LA.pc.particleChildren.length + LN.pc.particleChildren.length + LD.pc.particleChildren.length + LS.pc.particleChildren.length }) };
 }

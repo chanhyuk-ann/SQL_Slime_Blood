@@ -111,7 +111,7 @@ export function paintSlime(ctx, T, r, o, layers) {
     if (T === 'dragon') { ctx.fillStyle = '#f3e3c3'; for (const s of [-1, 1]) { ctx.beginPath(); ctx.moveTo(s * r * .25, -r * .78); ctx.quadraticCurveTo(s * r * .55, -r * 1.25, s * r * .7, -r * 1.35); ctx.quadraticCurveTo(s * r * .55, -r * .95, s * r * .5, -r * .68); ctx.fill() } }
   }
   ctx.globalAlpha = a0;
-  if (L.detail && (T === 'hero' || T === 'rainbow' || T === 'gold' || bh)) {
+  if (L.detail && !o.noCrown && (T === 'hero' || T === 'rainbow' || T === 'gold' || bh)) {
     const y = -r * .85, gold = T === 'gold';
     ctx.fillStyle = bh ? '#2a1a4a' : gold ? '#fff6c0' : '#ffd166'; ctx.strokeStyle = bh ? '#b388ff' : '#7a5a00'; ctx.lineWidth = 1.5; ctx.beginPath();
     ctx.moveTo(-r * .5, y); ctx.lineTo(-r * .55, y - r * .5); ctx.lineTo(-r * .25, y - r * .25); ctx.lineTo(0, y - r * .6); ctx.lineTo(r * .25, y - r * .25); ctx.lineTo(r * .55, y - r * .5); ctx.lineTo(r * .5, y); ctx.closePath(); ctx.fill(); ctx.stroke();
@@ -121,6 +121,10 @@ export function paintSlime(ctx, T, r, o, layers) {
 const ALL = { body: 1, team: 1, slow: 0, detail: 1, eyes: 1, pupils: 1 };
 
 // 슬라임 종류별 기본 반지름 (그리기용 r = 이 값 × 1.35)
+// 전설 슬라임은 화면에서만 크게 그린다 (시뮬레이션 반지름·충돌·사거리는 그대로). 종류로만 정하므로 방장·참가자 화면이 같다.
+export const VS = { rainbow: 1.7, blackhole: 1.7 };
+export const vs = T => VS[T] || 1;
+
 export const unitR = T => T === 'rainbow' ? 15 : T === 'hero' ? 13 : T === 'gold' ? 11 : (TY[T] && TY[T].r) || 7;
 
 // 실제 색 (원래 drawSlime과 같은 규칙)

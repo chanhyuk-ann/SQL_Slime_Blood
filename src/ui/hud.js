@@ -9,6 +9,19 @@ export const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<':
 
 export function popKill() { const m = $('mk'); m.classList.remove('pop'); void m.offsetWidth; m.classList.add('pop') }
 
+// 전설 소환 배너 (판 위 DOM, 터치는 통과) · 화면 가장자리 무지개 섬광
+export function showLegendBanner(b, lo) {
+  const el = $('lban'), fx = $('legfx');
+  const c = COL[b.id] || '#fff', n = parseInt(c.slice(1), 16), lum = .299 * (n >> 16) + .587 * (n >> 8 & 255) + .114 * (n & 255);
+  el.style.setProperty('--pc', c); el.classList.toggle('lt', lum > 150); // 밝은 팀 색(노랑)은 이름을 검은 글씨로
+  el.querySelector('.lb-who b').textContent = b.who;
+  el.querySelector('.lb-name').textContent = b.n;
+  el.classList.toggle('lo', !!lo); fx.classList.toggle('lo', !!lo);
+  el.hidden = false;
+  for (const e of [el, fx]) { e.classList.remove('on'); void e.offsetWidth; e.classList.add('on') }
+}
+export function hideLegendBanner() { const el = $('lban'); el.hidden = true; el.classList.remove('on'); $('legfx').classList.remove('on') }
+
 export function pingTag(ms, lb) {
   if (ms == null) return '';
   const c = ms < 0 ? '#e63946' : ms < 100 ? '#3ddc84' : ms < 250 ? '#ffd166' : '#e63946';

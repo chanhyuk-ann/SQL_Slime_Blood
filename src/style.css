@@ -97,6 +97,36 @@ canvas{display:block;touch-action:none;border-radius:50%}
 .emop #epg.on{background:#5a4a1a;box-shadow:inset 0 0 0 2px var(--gold)}
 .emop #epg.on small{color:var(--gold)}
 .phint{position:absolute;top:8px;left:50%;transform:translateX(-50%);z-index:1;font:700 13px "Noto Sans KR",sans-serif;color:var(--gold);background:rgba(12,9,7,.85);border:1px solid var(--gold);border-radius:14px;padding:5px 12px;pointer-events:none;white-space:nowrap}
+/* 전설 소환 배너: 판 위를 가로질러 미끄러져 들어왔다 나간다 (터치는 통과) */
+.lban{position:absolute;left:0;right:0;top:50%;transform:translateY(-118%);z-index:1;pointer-events:none;overflow:hidden}
+.lban[hidden]{display:none}
+.lb-in{position:relative;padding:5px 8px 7px;text-align:center;background:linear-gradient(90deg,rgba(12,7,22,0),rgba(12,7,22,.9) 7%,rgba(12,7,22,.9) 93%,rgba(12,7,22,0));overflow:hidden}
+.lb-in::before,.lb-in::after{content:"";position:absolute;left:0;right:0;height:3px;background:linear-gradient(90deg,#ff3d6e,#ffb13d,#fff36b,#3dffb0,#4da3ff,#b388ff,#ff3d6e) 0 0/200% 100%}
+.lb-in::before{top:0}.lb-in::after{bottom:0}
+.lban.on .lb-in{animation:lbSlide 2.8s both}
+.lban.on .lb-in::before,.lban.on .lb-in::after{animation:lbHue .9s linear infinite}
+.lban::after{content:"";position:absolute;top:0;bottom:0;left:-45%;width:35%;background:linear-gradient(100deg,rgba(255,255,255,0),rgba(255,255,255,.4),rgba(255,255,255,0));opacity:0}
+.lban.on::after{animation:lbGlint .9s .35s ease-out}
+.lb-top{font:700 clamp(11px,3.3vmin,15px)/1.2 "Noto Sans KR",sans-serif;color:var(--gold);letter-spacing:.12em;text-shadow:0 1px 2px #000}
+.lb-main{display:flex;align-items:center;justify-content:center;gap:.25em .45em;flex-wrap:wrap;margin-top:2px}
+.lb-who{font:700 clamp(14px,4.6vmin,22px)/1.25 "Noto Sans KR",sans-serif;color:#fff;background:var(--pc);border-radius:99px;padding:0 .6em;text-shadow:0 1px 2px rgba(0,0,0,.8);box-shadow:0 0 0 2px rgba(255,255,255,.85),0 0 14px var(--pc);max-width:46vw;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.lb-name{font:clamp(25px,8.2vmin,42px)/1.05 "Black Han Sans",sans-serif;white-space:nowrap;background:linear-gradient(90deg,#ff3d6e,#ffb13d,#fff36b,#3dffb0,#4da3ff,#b388ff,#ff3d6e) 0 0/200% 100%;-webkit-background-clip:text;background-clip:text;color:transparent;filter:drop-shadow(0 2px 0 #000) drop-shadow(0 0 6px rgba(255,209,102,.55))}
+.lban.on .lb-name{animation:lbHue 1.4s linear infinite,lbPop .45s .2s both}
+.lban.lt .lb-who{color:#1a1208;text-shadow:none}
+.lban.lo .lb-name{background:none;color:#ffd166;filter:none;text-shadow:0 2px 0 #000;animation:lbPop .45s .2s both}
+.lban.lo .lb-in::before,.lban.lo .lb-in::after{animation:none}
+.lban.lo::after{display:none}
+@keyframes lbSlide{0%{transform:translateX(-105%)}11%{transform:translateX(2%)}15%{transform:none}88%{transform:none;opacity:1}100%{transform:translateX(105%);opacity:0}}
+@keyframes lbHue{to{background-position:-200% 0}}
+@keyframes lbGlint{0%{left:-45%;opacity:1}100%{left:110%;opacity:1}}
+@keyframes lbPop{0%{transform:scale(1.7);opacity:0}60%{transform:scale(.95);opacity:1}100%{transform:none}}
+/* 화면 가장자리 무지개 섬광 (고화질) · 금색 테두리 깜빡임 (저화질) */
+.legfx{position:fixed;inset:0;pointer-events:none;z-index:5;opacity:0;background:conic-gradient(from 0deg,#ff3d6e,#ffb13d,#fff36b,#3dffb0,#4da3ff,#b388ff,#ff3d6e);-webkit-mask:radial-gradient(ellipse at center,transparent 55%,#000 100%);mask:radial-gradient(ellipse at center,transparent 55%,#000 100%)}
+.legfx.on{animation:legV 1.5s ease-out both,legH 1.5s linear}
+.legfx.lo{background:none;-webkit-mask:none;mask:none;box-shadow:inset 0 0 0 4px #ffd166,inset 0 0 26px 4px rgba(255,209,102,.55)}
+.legfx.lo.on{animation:legV 1s ease-out both}
+@keyframes legV{0%{opacity:0}10%{opacity:.95}35%{opacity:.55}100%{opacity:0}}
+@keyframes legH{to{filter:hue-rotate(360deg)}}
 /* 가로 휴대폰: 판은 왼쪽, HUD·점수판·조작부는 오른쪽 */
 @media (orientation:landscape) and (max-height:560px){
   #app{max-width:none;display:grid;grid-template-columns:minmax(0,1fr) minmax(250px,36%);grid-template-rows:auto auto auto minmax(0,1fr);grid-template-areas:"stage hud" "stage board" "stage fever" "stage ctl"}

@@ -2,8 +2,8 @@
 // 이벤트(ev) → 연출(fx) 매핑. 방장·솔로는 ev로 이벤트를 만들고(방장은 EVQ에 쌓아 전송), 참가자는 받은 이벤트를 fx로 재생한다.
 import { CX, COL, GACHA, COMBO_MSG, CN, TY, N, EMO, EMO_T, PING_T } from './config.js';
 import { G, nm } from './state.js';
-import { tone, fanfare, buzz } from './audio.js';
-import { popKill } from './ui/hud.js';
+import { tone, fanfare, buzz, legendFanfare } from './audio.js';
+import { popKill, showLegendBanner, hideLegendBanner } from './ui/hud.js';
 
 export function say(t, c, d) { G.toast = t; G.toastC = c || '#ffd166'; G.toastT = d || 1.3 }
 
@@ -21,6 +21,40 @@ export function spawnFx(u) {
     spark(p.bx, p.by, '#ffd166', 26, 320, .8, 60);
     FX.push({ x: p.bx, y: p.by, r: 140, c: '#ffd166', l: .45, ring: 1 });
   }
+  if (u.ty === 'rainbow' || u.ty === 'blackhole') legendEntry(u);
+}
+
+// 전설 슬라임 등장: 빛기둥 · 연속 충격파 · 화면 흔들림 (보는 사람 모두)
+function legendEntry(u) {
+  const FX = G.FX, rb = u.ty === 'rainbow', x = u.x, y = u.y, lo = G.LQ;
+  const c1 = rb ? '#ffd166' : '#b388ff', c2 = rb ? '#ff7ab6' : '#4de1ff';
+  FX.push({ x, y, c: c1, l: 1.1, beam: 1, w: 150 });
+  FX.push({ x, y, c: c2, l: .8, beam: 1, w: 90 });
+  FX.push({ x, y, r: 110, c: '#fff', l: .3, flash: 1, add: 1 });
+  const rings = lo ? 2 : 4;
+  for (let i = 0; i < rings; i++) FX.push({ x, y, r: 150 + i * 70, c: rb ? `hsl(${i * 90},95%,65%)` : i % 2 ? '#4de1ff' : '#b388ff', l: .5 - i * .06, ring: 1 });
+  const n = lo ? 18 : 42;
+  for (let i = 0; i < n; i++) {
+    const a = i / n * 6.283, v = 220 + Math.random() * 260;
+    FX.push({ x, y, vx: Math.cos(a) * v, vy: Math.sin(a) * v * .6 - 60, r: 2 + Math.random() * 3, c: rb ? `hsl(${i * 360 / n | 0},95%,65%)` : i % 2 ? '#b388ff' : '#4de1ff', l: .9, add: 1, star: i % 3 === 0 });
+  }
+  G.shake = Math.max(G.shake, 16);
+  tone(70, .7, 'sine', .16, 35); setTimeout(() => tone(rb ? 1568 : 196, .4, rb ? 'triangle' : 'sawtooth', .05, rb ? 2093 : 98), 80);
+}
+
+// 전설 소환 알림 배너: 한 번에 하나씩, 밀리면 최대 2개까지 줄 세운다
+export const LB_T = 2.8;
+export function legendBanner(id, n) {
+  if (!G.P[id]) return;
+  const b = { id, n, who: id === G.ME ? (G.myNick || '나') : nm(id), l: LB_T };
+  if (G.LB) { G.LBQ.push(b); if (G.LBQ.length > 2) G.LBQ.shift(); return }
+  startBanner(b);
+}
+function startBanner(b) {
+  G.LB = b;
+  G.shake = Math.max(G.shake, 12);
+  legendFanfare(); buzz(b.id === G.ME ? [60, 40, 120] : 50);
+  showLegendBanner(b, G.LQ);
 }
 
 export function deathFx(x, y, p, r, big, gold) {
@@ -79,7 +113,16 @@ export function fx(e) {
     const [, x1, y1, x2, y2] = e, fx_ = (x2 - x1), fy_ = (y2 - y1), d = Math.hypot(fx_, fy_) || 1;
     for (let i = 0; i < 7; i++) { const q = Math.random(); FX.push({ x: x1 + fx_ * q, y: y1 - 6 + fy_ * q, vx: (Math.random() - .5) * 70 + fx_ / d * 90, vy: (Math.random() - .5) * 70 + fy_ / d * 90, r: 3 + Math.random() * 4, c: Math.random() < .5 ? '#ff7b1c' : '#ffd166', l: .35, add: 1 }) }
   }
-  else if (t === 'k') { FX.push({ x: e[1], y: e[2], r: 28, c: '#fff', l: .18, ring: 1 }); if (e[3] === ME) G.shake = Math.max(G.shake, 3) }
+  else if (t === 'k') {
+    FX.push({ x: e[1], y: e[2], r: 28, c: '#fff', l: .18, ring: 1 });
+    if (e[4]) { // 무지개 킹: 프리즘 충격파
+      const h = Math.random() * 360 | 0, n = G.LQ ? 1 : 3;
+      for (let i = 0; i < n; i++) FX.push({ x: e[1], y: e[2], r: 44 + i * 16, c: `hsl(${(h + i * 120) % 360},95%,65%)`, l: .3 - i * .04, ring: 1 });
+      FX.push({ x: e[1], y: e[2], r: 26, c: `hsl(${h},95%,75%)`, l: .14, flash: 1, add: 1 });
+      spark(e[1], e[2], `hsl(${(h + 60) % 360},95%,70%)`, G.LQ ? 3 : 7, 260, .35);
+    }
+    if (e[3] === ME) G.shake = Math.max(G.shake, 3);
+  }
   else if (t === 't') { const p = P[e[1]]; if (p) G.SH.push({ x1: p.bx, y1: p.by, x2: e[2], y2: e[3], c: COL[e[1]], l: .12 }) }
   else if (t === 'c') {
     const [, i, o, prev] = e, s = G.S[i];
@@ -117,10 +160,12 @@ export function fx(e) {
   else if (t === 'ls') {
     const g = GACHA[e[2]] || GACHA.find(o => o.r === 3), r = g.r, id = e[1];
     if (id === ME || !P[id]) return;
-    // 희귀 이상 소환 알림: 화면 위쪽 알림 줄(최대 4개)에 쌓고, 전설은 큰 문구·효과음까지
-    G.FEED.unshift({ id, r, n: g.n, l: r === 3 ? 4.5 : 3.2 });
+    // 희귀 이상 소환 알림: 화면 위쪽 알림 줄(최대 4개). 전설은 배너가 떠 있는 동안 맨 위에 고정하고, 전설 배너·팡파르까지
+    const it = { id, r, n: g.n, l: r === 3 ? 4.5 : 3.2, pin: r === 3 ? LB_T : 0 };
+    if (r === 3) G.FEED.unshift(it);
+    else { let k = 0; while (k < G.FEED.length && G.FEED[k].pin > 0) k++; G.FEED.splice(k, 0, it) }
     if (G.FEED.length > 4) G.FEED.length = 4;
-    if (r === 3) { say(nm(id) + ' 전설 소환!', COL[id], 1.6); fanfare() }
+    if (r === 3) legendBanner(id, g.n);
     else tone(r === 2 ? 988 : 784, .12, 'triangle', .05, r === 2 ? 1480 : 1047);
   }
   else if (t === 'g') {
@@ -136,8 +181,14 @@ export function ambient() {
   const FX = G.FX;
   for (const u of G.U) {
     if (u.gold && Math.random() < .35) spark(u.x + (Math.random() - .5) * 20, u.y - 8, '#ffe680', 1, 30, .6, 40);
-    else if (u.ty === 'rainbow' && Math.random() < .6) spark(u.x + (Math.random() - .5) * 24, u.y, `hsl(${Math.random() * 360 | 0},90%,65%)`, 1, 40, .7, 30);
-    else if (u.ty === 'blackhole' && Math.random() < .6) { const a = Math.random() * 7; FX.push({ x: u.x + Math.cos(a) * 130, y: u.y + Math.sin(a) * 130, vx: -Math.cos(a) * 170, vy: -Math.sin(a) * 170, r: 1.5 + Math.random() * 2, c: '#b388ff', l: .6, add: 1 }) }
+    else if (u.ty === 'rainbow') {
+      // 움직이면 무지개 꼬리 (그 자리에 떨어져 천천히 사라지는 빛 알갱이)
+      const mv = u._mx != null && (u.x - u._mx) ** 2 + (u.y - u._my) ** 2 > .04;
+      u._mx = u.x; u._my = u.y;
+      if (mv && Math.random() < (G.LQ ? .35 : .9)) FX.push({ x: u.x - u.fx * 18 + (Math.random() - .5) * 22, y: u.y + 8 + (Math.random() - .5) * 10, vx: (Math.random() - .5) * 14, vy: -14 - Math.random() * 16, r: 2.4 + Math.random() * 2.6, c: `hsl(${(G.time * 140 + u.x) % 360 | 0},95%,66%)`, l: .75, add: 1, star: Math.random() < .3 });
+      else if (Math.random() < .25) spark(u.x + (Math.random() - .5) * 40, u.y - 10, `hsl(${Math.random() * 360 | 0},90%,65%)`, 1, 40, .7, 30);
+    }
+    else if (u.ty === 'blackhole') { /* 입자는 렌더러가 해석식으로 그린다 */ }
     else if (u.ty === 'bolt' && Math.random() < .08) spark(u.x + (Math.random() - .5) * 16, u.y - u.r, '#fff36b', 1, 90, .25);
     else if (u.ty === 'dragon' && Math.random() < .06) spark(u.x + u.fx * u.r, u.y - u.r * .5, '#ff9f1c', 1, 40, .4, 30);
     if (u.sl > 0 && Math.random() < .08) spark(u.x, u.y - 4, '#e6f7ff', 1, 40, .5, 20);
@@ -176,7 +227,11 @@ export function fxStep(dt) {
     if (m && (m.l -= dt) <= 0) G.EMO[i] = null;
     if (q && (q.l -= dt) <= 0) G.PING[i] = null;
   }
-  for (const f of G.FEED) f.l -= dt;
+  for (const f of G.FEED) { f.l -= dt; if (f.pin > 0) f.pin -= dt }
+  if (G.LB) {
+    G.LB.l -= dt;
+    if (G.LB.l <= 0) { G.LB = null; if (G.LBQ.length) startBanner(G.LBQ.shift()); else hideLegendBanner() }
+  }
   G.FEED = G.FEED.filter(f => f.l > 0);
   if (G.toastT > 0) G.toastT -= dt;
   G.shake *= Math.pow(.02, dt);

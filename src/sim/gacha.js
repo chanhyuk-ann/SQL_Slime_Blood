@@ -1,7 +1,7 @@
 // ---- 소환(가챠): 비용 · 뽑기 · 지급 · 연출 진행 ----
 import { GACHA, CX, CY } from '../config.js';
 import { G } from '../state.js';
-import { ev, spark } from '../fx.js';
+import { ev, spark, legendBanner } from '../fx.js';
 import { tone, fanfare, buzz, initAudio } from '../audio.js';
 import { spawn } from './spawn.js';
 import { pushCmd } from '../net/room.js';
@@ -62,5 +62,5 @@ export function gachaStep(dt) {
       else tone(880, .12, 'triangle', .07);
     }
   }
-  else { gacha.rev -= dt; if (gacha.rev <= 0) G.gacha = null }
+  else { gacha.rev -= dt; if (gacha.rev <= 0) { if (gacha.g.r === 3) legendBanner(G.ME, gacha.g.n); G.gacha = null } }
 }

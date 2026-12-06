@@ -4,7 +4,8 @@
 // 몸통은 흰색(아랫면은 회색)으로 그려 두고 팀 색으로 tint 한다 → 색마다 텍스처를 만들 필요가 없다.
 import { CanvasSource, Texture, Rectangle } from 'pixi.js';
 import { TY } from '../config.js';
-import { paintSlime, unitR } from './slimeArt.js';
+import { paintSlime, unitR, vs } from './slimeArt.js';
+import { addLegendTextures } from './legendArt.js';
 
 export const RES = 2; // 아틀라스 픽셀 / 월드 단위
 export const SLIME_TYPES = ['sw', 'sp', 'tk', 'bomb', 'heal', 'thorn', 'split', 'ice', 'vamp', 'ghost', 'bolt', 'dragon', 'blackhole', 'hero', 'rainbow', 'gold'];
@@ -17,7 +18,8 @@ export function buildAtlas() {
   const items = [];
   const add = (key, half, paint, hy) => items.push({ key, hw: half, hh: hy || half, paint });
   for (const T of SLIME_TYPES) {
-    const r = unitR(T) * 1.35, H = 2.05 * r + 4, sp = TY[T] && TY[T].sp;
+    const r = unitR(T) * 1.35 * vs(T), H = (vs(T) > 1 ? 1.6 : 2.05) * r + 4, // 전설은 크게 그리므로 여백을 줄여 아틀라스 크기를 지킨다
+      sp = TY[T] && TY[T].sp;
     const nf = T === 'dragon' || T === 'vamp' || T === 'ghost' ? WING_FRAMES : 1;
     for (let f = 0; f < nf; f++) {
       const fl = Math.sin(f / nf * Math.PI * 2);
@@ -26,21 +28,17 @@ export function buildAtlas() {
     if (T === 'bomb') add(`${T}:team`, r + 2, ctx => paintSlime(ctx, T, r, { c: BODY_C, k: BODY_K, team: '#fff' }, { team: 1 }));
     add(`${T}:slow`, H, ctx => paintSlime(ctx, T, r, { c: BODY_C, k: BODY_K, time: 0 }, { slow: 1 }));
     const nd = T === 'bomb' || T === 'blackhole' ? 2 : 1;
-    for (let f = 0; f < nd; f++) add(`${T}:detail:${f}`, H, ctx => paintSlime(ctx, T, r, { c: BODY_C, k: BODY_K, time: f ? .2 : .07, noLighter: false }, { detail: 1 }));
+    for (let f = 0; f < nd; f++) add(`${T}:detail:${f}`, H, ctx => paintSlime(ctx, T, r, { c: BODY_C, k: BODY_K, time: f ? .2 : .07, noLighter: false, noCrown: T === 'rainbow' }, { detail: 1 }));
     const EH = r * 1.1 + 3;
     add(`${T}:eyes`, EH, ctx => paintSlime(ctx, T, r, { c: BODY_C, k: BODY_K, brow: 'rgba(0,0,0,.55)' }, { eyes: 1 }));
     add(`${T}:pupils`, EH, ctx => paintSlime(ctx, T, r, { c: BODY_C, k: BODY_K }, { pupils: 1 }));
     // 고화질 전용 레이어: 몸통 음영 · 반짝이는 눈동자
-    add(`${T}:shade`, H, ctx => paintSlime(ctx, T, r, { c: BODY_C, k: BODY_K, time: 0 }, { shade: 1 }));
+    if (T !== 'blackhole') add(`${T}:shade`, H, ctx => paintSlime(ctx, T, r, { c: BODY_C, k: BODY_K, time: 0 }, { shade: 1 }));
     add(`${T}:pupilsG`, EH, ctx => paintSlime(ctx, T, r, { c: BODY_C, k: BODY_K, gloss: 1 }, { pupils: 1 }));
     add(`${T}:eyesLod`, EH, ctx => paintSlime(ctx, T, r, { c: BODY_C, k: BODY_K, brow: 'rgba(0,0,0,.55)' }, { eyes: 1, pupils: 1 }));
     if (sp) add(`${T}:spring`, r * 1.3 + 3, ctx => { ctx.strokeStyle = '#fff'; ctx.lineWidth = 2.2; ctx.beginPath(); ctx.ellipse(0, 0, r * 1.2, r * .4, 0, 0, 7); ctx.stroke() }, r * .5 + 3);
-    if (T === 'blackhole') {
-      const RH = r * 2.1 + 3;
-      add('bh:rings', RH, ctx => { for (const i of [0, 2]) { ctx.strokeStyle = 'rgba(179,136,255,.7)'; ctx.lineWidth = 2; ctx.beginPath(); ctx.ellipse(0, 0, r * (1.5 + i * .25), r * (.45 + i * .08), i * .6, 0, 7); ctx.stroke() } });
-      add('bh:ring1', RH, ctx => { ctx.strokeStyle = '#fff'; ctx.lineWidth = 2; ctx.beginPath(); ctx.ellipse(0, 0, r * 1.75, r * .53, .6, 0, 7); ctx.stroke() });
-    }
   }
+  addLegendTextures(add, unitR('rainbow') * 1.35 * vs('rainbow'), unitR('blackhole') * 1.35 * vs('blackhole'));
   // 공용 모양
   add('circle', 33, ctx => { ctx.fillStyle = '#fff'; ctx.beginPath(); ctx.arc(0, 0, 32, 0, 7); ctx.fill() });
   add('dot', 4.5, ctx => { ctx.fillStyle = '#fff'; ctx.beginPath(); ctx.arc(0, 0, 4, 0, 7); ctx.fill() });
@@ -55,15 +53,11 @@ export function buildAtlas() {
 
   // 선반(shelf) 방식으로 배치 (큰 것부터)
   items.sort((a, b) => b.hh - a.hh);
-  let size = 2048, placed;
-  for (;;) {
-    placed = pack(items, size);
-    if (placed) break;
-    size *= 2;
-    if (size > 8192) throw new Error('atlas overflow');
-  }
+  // 가로 2048 고정, 세로는 모자랄 때만 256씩 늘린다 (정사각형 2배로 키우면 메모리가 4배)
+  let size = 2048, hgt = 2048;
+  while (!pack(items, size, hgt)) { hgt += 256; if (hgt > 8192) throw new Error('atlas overflow') }
   const cv = document.createElement('canvas');
-  cv.width = size; cv.height = size;
+  cv.width = size; cv.height = hgt;
   const ctx = cv.getContext('2d');
   for (const it of items) {
     ctx.save();
@@ -83,12 +77,12 @@ export function buildAtlas() {
 }
 export const RINGS = [10, 24, 60, 150];
 
-function pack(items, size) {
+function pack(items, size, hgt) {
   let x = 1, y = 1, shelf = 0;
   for (const it of items) {
     it.w = Math.ceil(it.hw * 2 * RES) + 2; it.h = Math.ceil(it.hh * 2 * RES) + 2;
     if (x + it.w > size) { x = 1; y += shelf + 1; shelf = 0 }
-    if (y + it.h > size) return false;
+    if (y + it.h > hgt) return false;
     it.x = x; it.y = y; x += it.w + 1; shelf = Math.max(shelf, it.h);
   }
   return true;

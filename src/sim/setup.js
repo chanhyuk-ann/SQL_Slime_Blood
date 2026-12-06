@@ -3,7 +3,7 @@ import { CX, CY, N, PRODS, SHR } from '../config.js';
 import { G } from '../state.js';
 
 export function setup() {
-  G.P = []; G.U = []; G.FX = []; G.SH = []; G.FL = []; G.FEED = []; G.PR = []; G.UMAP.clear(); G.UCH = {};
+  G.P = []; G.U = []; G.FX = []; G.SH = []; G.FL = []; G.FEED = []; G.LB = null; G.LBQ = []; G.PR = []; G.UMAP.clear(); G.UCH = {};
   G.leader = -1; G.rankT = 0; G.lows = []; G.gacha = null; G.time = 0; G.goldT = 15; G.rushSaid = false; G.EVQ = []; G.firstSnap = true;
   G.EMO = [null, null, null, null, null, null]; G.PING = [null, null, null, null, null, null]; G.pingArm = false;
   for (let i = 0; i < N; i++) {

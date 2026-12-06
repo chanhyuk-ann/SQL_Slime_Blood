@@ -9,6 +9,8 @@ export const G = {
   GID: 0, EVQ: [], seq: 0, netT: 0, lobT: 0, lastSnap: 0, CP: {}, firstSnap: true, UCH: {}, UMAP: new Map(), UID: 0, FV: false,
   cmd: { g: 0, prod: 'sw', ba: 0, bh: 0, bp: 0, sm: 0 },
   FEED: [],
+  // 전설 소환 배너 (지금 보이는 것 · 대기 줄) · 저화질 여부 (렌더러가 설정)
+  LB: null, LBQ: [], LQ: false,
   // 이모티콘 말풍선 · 핑 (플레이어 번호별 1개씩, 없으면 null) · 핑 찍기 대기 중
   EMO: [null, null, null, null, null, null], PING: [null, null, null, null, null, null], pingArm: false,
   // 참가자 화면 회전: 내 둥지가 항상 아래쪽에 오도록 방장 좌표를 VROT만큼 돌려서 그린다 (방장·솔로는 0번 자리라 이미 아래쪽)

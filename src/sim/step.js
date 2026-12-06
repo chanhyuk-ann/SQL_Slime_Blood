@@ -90,7 +90,7 @@ export function step(dt) {
         if (u.p === G.ME) tone(1600, .06, 'sawtooth', .03, 500);
       }
       else if (u.ty === 'dragon') { const x2 = u.t.x, y2 = u.t.y; near(x2, y2, 45, v => { if (v.p !== u.p && !v.dead && (v.x - x2) ** 2 + (v.y - y2) ** 2 < 2025) hurt(v, base, u.p) }); ev(['f', u.x | 0, u.y | 0, x2 | 0, y2 | 0]) }
-      else if (u.hero) { const x2 = u.t.x, y2 = u.t.y; near(x2, y2, 28, v => { if (v.p !== u.p && !v.dead && (v.x - x2) ** 2 + (v.y - y2) ** 2 < 784) hurt(v, base, u.p) }); ev(['k', x2 | 0, y2 | 0, u.p]) }
+      else if (u.hero) { const x2 = u.t.x, y2 = u.t.y; near(x2, y2, 28, v => { if (v.p !== u.p && !v.dead && (v.x - x2) ** 2 + (v.y - y2) ** 2 < 784) hurt(v, base, u.p) }); ev(u.ty === 'rainbow' ? ['k', x2 | 0, y2 | 0, u.p, 1] : ['k', x2 | 0, y2 | 0, u.p]) }
       else if (rng) G.PR.push({ x: u.x + u.fx * u.r, y: u.y + u.fy * u.r, t: u.t, dmg: base * mult(u.ty, u.t.ty), o: u.p });
       else { const dm = base * mult(u.ty, u.t.ty); hurt(u.t, dm, u.p, u); if (u.ty === 'vamp') { u.hp = Math.min(u.max, u.hp + dm * .6); if (Math.random() < .5) spark(u.x, u.y - 4, '#ff4d6d', 2, 60, .4, 50) } }
     }
