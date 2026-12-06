@@ -104,7 +104,7 @@ canvas{display:block;touch-action:none;border-radius:50%}
 <li><b>A·B 부대</b>를 고르고 판을 터치하면 그 부대만 이동</li>
 <li><b>거점 3곳</b>: 혼자 머물면 점령 · 산란장(생산↑) · 전쟁북(공격↑) · 제단(강화P 2배)</li>
 <li><b>소환</b>: 포인트로 특수 슬라임 11종 랜덤 뽑기 · 일반/희귀/영웅/전설 (10회 안에 전설 확정)</li>
-<li>콤보·피버·황금 슬라임(+10킬)·킹슬라임(30킬마다)</li>
+<li>콤보·피버·황금 슬라임(+10킬)·킹슬라임(처치 30·45·60…마리마다, 최대 2마리)</li>
 <li>마지막 30초는 모든 킬 2배</li>
 <li><b>1등 견제</b>: 1등은 현상금 대상(생산 느려짐·최대 병력 감소·잡히면 상대에게 +1킬), 하위 2팀은 생산·포인트 보너스</li>
 </ul>
@@ -175,7 +175,7 @@ canvas{display:block;touch-action:none;border-radius:50%}
 // 이 값은 공개 페이지에 그대로 노출되므로, 제공자가 지원하면 도메인 제한을 걸어 두세요.
 const ICE_SERVERS=[{urls:'stun:stun.l.google.com:19302'},{urls:'stun:stun1.l.google.com:19302'},
   {urls:['turn:global.relay.metered.ca:80','turn:global.relay.metered.ca:80?transport=tcp','turn:global.relay.metered.ca:443','turns:global.relay.metered.ca:443?transport=tcp'],username:'2b98b5d7098a5df14c1372ce',credential:'ZKZ1a6bCG6Rv112+'}].filter(s=>s.urls&&s.urls.length);
-const W=1000,CX=500,CY=500,ARENA=480,N=6,GAME=180,CAP=45,MAXLV=5,GOLD=6;
+const W=1000,CX=500,CY=500,ARENA=480,N=6,GAME=180,CAP=45,MAXLV=5,GOLD=6,KMAX=2;
 const COL=['#3a86ff','#e63946','#ffbe0b','#2a9d8f','#9b5de5','#fb8500','#ffd700'];
 const DARK=['#1a3f80','#7a1520','#806000','#14504a','#4b2a75','#7a4000','#9a6a00'];
 const CN=['파랑','빨강','노랑','초록','보라','주황'];
@@ -235,7 +235,7 @@ function setup(){
     const a=Math.PI/2+i*2*Math.PI/N+VROT,bx=CX+Math.cos(a)*390,by=CY+Math.sin(a)*390,dx=(CX-bx)/390,dy=(CY-by)/390;
     const rx=bx+dx*90,ry=by+dy*90;
     P.push({id:i,bx,by,dx,dy,R:[{x:rx-dy*40,y:ry+dx*40},{x:rx+dy*40,y:ry-dx*40}],kills:0,pts:0,lv:{atk:0,hp:0,prod:0},
-      spawn:0,heroNext:30,ai:1+Math.random()*2,tower:0,sum:0,pity:0,prod:PRODS[Math.floor(Math.random()*3)],tog:0,
+      spawn:0,heroNext:30,kc:0,kingN:0,ai:1+Math.random()*2,tower:0,sum:0,pity:0,prod:PRODS[Math.floor(Math.random()*3)],tog:0,
       human:false,nick:'',combo:0,comboT:0,best:0,fever:0,feverT:0,fc:0,caps:0,summons:0,legends:0,gk:0});
   }
   S=SHR.map((s,i)=>{const a=Math.PI/2+Math.PI/6+i*2*Math.PI/3+Math.PI/3+VROT;return{...s,x:CX+Math.cos(a)*215,y:CY+Math.sin(a)*215,own:-1,cap:-1,prog:0}});
@@ -345,7 +345,9 @@ function hurt(v,dmg,killer,att){
   ev(['d',v.x|0,v.y|0,v.p,Math.round(v.r),big?1:0,v.gold?1:0,k?killer:-1,g]);
   if(!k)return;
   k.kills+=g;k.pts+=g*1.3*(has(killer,'altar')?2:1)*(lows.includes(killer)?1.25:1);
-  while(k.kills>=k.heroNext){spawn(k,true);k.heroNext+=30}
+  // 킹슬라임: 점수가 아니라 실제 처치 수 기준. 간격 30→45→60…, 동시에 최대 KMAX마리(꽉 차면 자리가 날 때까지 미룸), 1등은 간격 +50%
+  k.kc++;
+  if(k.kc>=k.heroNext&&U.filter(u=>u.p===k.id&&u.ty==='hero'&&!u.dead).length<KMAX){spawn(k,true);k.kingN++;k.heroNext=k.kc+Math.round((30+15*k.kingN)*(k.id===leader?1.5:1))}
 }
 
 function aiThink(p){
