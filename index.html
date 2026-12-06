@@ -868,7 +868,8 @@ function onGo(d){
 }
 function pushCmd(){if(MODE!=='client'||!NR||!P[ME])return;NR.presence({cmd:{...cmd,R:P[ME].R.map(r=>rv(r.x,r.y,-VROT).map(Math.round))}}).catch(()=>{})}
 function leaveRoom(){running=false;if(NR)NR.leave().catch(()=>{});NR=null;isHost=false;MODE='solo';ME=0;GID=0;VROT=0;
-  $('lobby').hidden=true;$('end').hidden=true;$('start').hidden=false;setup();ui()}
+  $('lobby').hidden=true;$('end').hidden=true;$('start').hidden=false;setup();ui();
+  try{if(location.search.includes('room='))history.replaceState(null,'',location.pathname)}catch(e){}$('joinRoom').classList.remove('hot')}
 
 // ---- 입력 ----
 function setRally(x,y){const p=P[ME];if(!p)return;
@@ -895,8 +896,11 @@ $('linv').onclick=async()=>{const u=location.origin+location.pathname+'?room='+L
   if(navigator.share){try{await navigator.share({title:'슬라임 블러드',text:'슬라임 블러드 같이 하자! 방 코드 '+LCODE,url:u});return}catch(e){if(e&&e.name==='AbortError')return}}
   try{await navigator.clipboard.writeText(u);info('초대 링크를 복사했어요')}catch(e){info('복사가 안 돼요. 이 주소를 직접 보내 주세요: '+u)}};
 addEventListener('pagehide',()=>{if(NR&&ROOM===PeerRoom)NR.leave()});
-try{const q=new URLSearchParams(location.search).get('room');if(q&&/^[A-Za-z0-9]{4}$/.test(q)){$('code').value=q.toUpperCase();$('joinRoom').classList.add('hot');merr('초대받은 방 '+q.toUpperCase()+' · 닉네임을 정하고 「참가」를 누르세요')}}catch(e){}
 try{const n=localStorage.getItem('sb-nick');if(n)$('nick').value=n}catch(e){}
+// 초대 링크(?room=XXXX)로 열면 PeerJS가 로드되는 대로 그 방 대기실에 바로 들어간다. 실패하면 코드가 채워진 시작 화면에 남는다.
+{let q=null;try{q=new URLSearchParams(location.search).get('room')}catch(e){}
+  if(q&&/^[A-Za-z0-9]{4}$/.test(q)){q=q.toUpperCase();$('code').value=q;$('joinRoom').classList.add('hot');merr('초대받은 방 '+q+'에 들어가는 중…');
+    const t0=performance.now(),tryJoin=()=>{if(NR)return;if(window.Peer||(window.claude&&window.claude.use)||performance.now()-t0>8000)enterRoom(q,false);else setTimeout(tryJoin,150)};tryJoin()}}
 setup();P[0].human=true;resize();ui();requestAnimationFrame(loop);
 }
 </script>
