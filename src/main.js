@@ -1,0 +1,82 @@
+// ---- 시작점: 화면 크기 · 메인 루프 · 디버그 훅 ----
+import './style.css';
+import { N, GAME, GACHA } from './config.js';
+import { G } from './state.js';
+import { ambient, fxStep, feverSparkle, fx } from './fx.js';
+import { setup } from './sim/setup.js';
+import { step } from './sim/step.js';
+import { spawn } from './sim/spawn.js';
+import { gachaStep } from './sim/gacha.js';
+import { clientStep, sendSnap } from './net/snapshot.js';
+import { broadcastLobby } from './net/room.js';
+import { loadPeer } from './net/peerRoom.js';
+import { rv } from './net/rotation.js';
+import { $, ui, fastUi } from './ui/hud.js';
+import { bindInput, autoJoin, setRally } from './ui/input.js';
+import { start, finish } from './ui/end.js';
+import { createRenderer } from './render/pixiRenderer.js';
+
+const cv = $('cv');
+let R = null; // 렌더러 (PixiJS 초기화는 비동기)
+const perf = { sim: 0, draw: 0, n: 0 };
+
+const params = new URLSearchParams(location.search);
+const DEBUG = import.meta.env.DEV || params.has('debug');
+const STRESS = DEBUG ? Math.max(0, +params.get('stress') || 0) : 0;
+if (STRESS) G.capBonus = Math.ceil(STRESS / N);
+
+function resize() {
+  const st = $('stage');
+  const s = Math.min(st.clientWidth, st.clientHeight) - 4;
+  G.scale = s / 1000;
+  if (R) R.resize(s);
+}
+new ResizeObserver(resize).observe($('stage'));
+
+// 스트레스 모드: 둥지마다 목표 수만큼 유닛을 채운다 (디버그 전용)
+function stressFill() {
+  if (!STRESS || !G.running || G.MODE === 'client') return;
+  const per = Math.ceil(STRESS / N);
+  const cnt = new Array(N).fill(0);
+  for (const u of G.U) if (u.p < N && !u.hero) cnt[u.p]++;
+  for (const p of G.P) for (let k = cnt[p.id]; k < per && k < cnt[p.id] + 40; k++) spawn(p, false);
+}
+
+function loop(ts) {
+  const dt = Math.min(.05, (ts - G.last) / 1000 || 0);
+  G.last = ts;
+  G.FV = !!(G.P[G.ME] && G.P[G.ME].feverT > 0);
+  const t0 = performance.now();
+  if (G.running) {
+    stressFill();
+    if (G.MODE === 'client') clientStep(dt); else step(dt);
+    if (G.MODE === 'host') { G.netT -= dt; if (G.netT <= 0) { G.netT = .1; sendSnap() } }
+    G.uiT -= dt;
+    if (G.uiT <= 0) { ui(); G.uiT = .2 }
+  }
+  if (G.isHost && G.NR) { G.lobT -= dt; if (G.lobT <= 0) { G.lobT = 2; broadcastLobby() } }
+  ambient(); gachaStep(dt); fxStep(dt); fastUi(); feverSparkle();
+  const t1 = performance.now();
+  if (R) R.draw();
+  const t2 = performance.now();
+  perf.sim += t1 - t0; perf.draw += t2 - t1; perf.n++;
+  requestAnimationFrame(loop);
+}
+
+bindInput(cv);
+const peerReady = loadPeer();
+setup(); G.P[0].human = true; resize(); ui();
+autoJoin(peerReady);
+requestAnimationFrame(loop);
+
+createRenderer(cv).then(r => { R = r; resize() }).catch(e => { $('merr').textContent = '그래픽 초기화 실패: ' + (e && e.message) });
+
+// 개발·테스트용 훅 (개발 서버 또는 ?debug 일 때만)
+if (DEBUG) {
+  window.__sb = {
+    G, step, fxStep, ambient, gachaStep, setup, start, finish, spawn, fx, rv, setRally, GAME, GACHA, peerReady,
+    renderer: () => R,
+    perf: () => { const o = { sim: perf.sim / Math.max(1, perf.n), draw: perf.draw / Math.max(1, perf.n), n: perf.n }; perf.sim = perf.draw = perf.n = 0; return o },
+    draw: () => R && R.draw(),
+  };
+}

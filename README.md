@@ -3,28 +3,66 @@
 스타크래프트 유즈맵 **저글링 블러드**에서 영감을 받은 모바일 웹 물량전 게임입니다.
 원형 투기장에 둘러앉은 6개 둥지가 1초마다 슬라임을 낳고, 3분 동안 가장 많이 터뜨린 군단이 이깁니다.
 
-- 파일 하나(`index.html`)로 동작하는 HTML5 Canvas 게임 (폰트는 Google Fonts, 멀티플레이 연결은 [PeerJS](https://peerjs.com) 1.5.4)
+- Vite + ES 모듈로 나눈 HTML5 게임. 판은 **PixiJS v8**(WebGL)로 그리고, HUD·버튼·대기실은 DOM (폰트는 Google Fonts, 멀티플레이 연결은 [PeerJS](https://peerjs.com) 1.5.4 — npm으로 묶어서 배포)
 - 혼자 하기(AI 5명) + 최대 6인 실시간 멀티플레이 (GitHub Pages·모바일 브라우저에서도 동작)
 
-## 실행
+## 개발 · 빌드
 
-`index.html`을 브라우저로 열면 바로 **혼자 하기**가 됩니다.
-GitHub Pages 등에 올려도 혼자 하기는 그대로 동작합니다.
+Node.js 20 이상이 필요합니다.
+
+```bash
+npm install        # 처음 한 번
+npm run dev        # 개발 서버 (http://localhost:5173, 디버그 훅 window.__sb 사용 가능)
+npm run build      # dist/ 에 배포용 파일 생성
+npm run preview    # dist/ 를 로컬에서 미리 보기 (http://localhost:4173)
+```
+
+- `vite.config.js`의 `base: './'` 덕분에 빌드 결과는 상대 경로라서 `https://<사용자명>.github.io/SQL_Slime_Blood/` 같은 하위 경로에서도 그대로 동작합니다.
+- 주소 뒤에 `?debug`를 붙이면 배포본에서도 테스트용 훅 `window.__sb`(게임 상태 `G`, `step`, `spawn`, `perf()` 등)가 켜집니다. `?debug&stress=1000`은 둥지별 최대 병력을 늘리고 유닛을 약 1000마리까지 채우는 성능 측정용 모드입니다.
+- PeerJS는 별도 청크로 늦게 불러옵니다. 이 청크를 못 불러오거나 오프라인이어도 **혼자 하기**는 그대로 동작합니다.
 
 > **멀티플레이**는 환경에 따라 연결 방식을 자동으로 고릅니다.
-> - claude.ai artifact 안(`window.claude.use`가 있을 때): 기존처럼 artifact `room` 기능을 사용
+> - claude.ai artifact 안(`window.claude.use`가 있을 때): artifact `room` 기능을 사용
 > - 그 밖의 웹 환경(GitHub Pages, 로컬 서버 등): PeerJS(WebRTC P2P)를 사용
->
-> PeerJS를 불러오지 못하거나 오프라인이어도 **혼자 하기**는 그대로 동작합니다.
 
-### GitHub Pages로 배포하기
+### 프로젝트 구조
 
-1. 이 폴더(`index.html`, `README.md`)를 GitHub 저장소에 올립니다.
-2. 저장소의 **Settings → Pages**에서 *Source*를 `Deploy from a branch`, 브랜치를 `main` / 폴더를 `/ (root)`(또는 이 파일이 있는 폴더)로 정하고 저장합니다.
-3. 잠시 뒤 `https://<사용자명>.github.io/<저장소명>/` 주소가 생깁니다. 이 주소를 친구에게 보내면 됩니다.
+```
+index.html              마크업(HUD·오버레이·조작 버튼)만. 스크립트는 src/main.js
+src/
+  main.js               시작점: 화면 크기, 메인 루프, 디버그 훅(?debug)
+  config.js             상수, 유닛 표(TY), 가챠 표(GACHA), 색, ICE_SERVERS(TURN)
+  state.js              공유 게임 상태 객체 G (예전의 흩어진 let 변수들)
+  audio.js              효과음 · 진동
+  fx.js                 이벤트 → 연출(ev/fx), 파티클(FX)·떠오르는 글자(FL)·소환 알림(FEED) 상태
+  style.css             전체 CSS
+  sim/                  시뮬레이션 (솔로·방장만 실행)
+    setup.js step.js grid.js spawn.js combat.js gacha.js ai.js leader.js shrines.js economy.js
+  net/                  멀티플레이
+    peerRoom.js         PeerJS 어댑터(room 인터페이스 흉내)
+    room.js             방 선택·대기실·방장/참가자 흐름·입력 전달
+    snapshot.js         스냅샷 인코딩/적용(st·su), 참가자 보간
+    rotation.js         참가자 화면 회전(rv, rotEv)
+  render/               PixiJS 렌더러
+    pixiRenderer.js     장면 구성·그리기 순서, ParticleContainer 레이어, 글자 재사용
+    atlas.js            시작할 때 만드는 텍스처 아틀라스(슬라임 레이어·파티클 모양)
+    slimeArt.js         슬라임 Canvas 그리기 코드(아틀라스·가챠 패널 공용)
+    canvasSprite.js     콤보·가챠·알림·토스트·거점·배경용 캔버스 스프라이트
+    color.js            CSS 색 → 숫자 변환 캐시
+  ui/                   DOM UI
+    hud.js lobby.js end.js input.js
+.github/workflows/pages.yml   GitHub Actions 배포
+```
 
-- **HTTPS 필수**: WebRTC와 클립보드 복사는 보안 연결(HTTPS)에서만 제대로 동작합니다. GitHub Pages는 기본으로 HTTPS입니다. 로컬 테스트는 `http://localhost`도 허용됩니다(`npx serve` 또는 `python -m http.server`).
-- `index.html`을 파일로 직접 열면(`file://`) 브라우저에 따라 멀티플레이가 막힐 수 있으니 로컬 서버를 쓰세요.
+### GitHub Pages로 배포하기 (GitHub Actions)
+
+1. 이 저장소를 GitHub에 올립니다.
+2. 저장소의 **Settings → Pages**에서 *Source*를 **`GitHub Actions`**로 바꿉니다. (예전처럼 `Deploy from a branch`로 두면 빌드되지 않은 소스가 그대로 올라가서 동작하지 않습니다.)
+3. `main` 브랜치에 push하면 `.github/workflows/pages.yml`이 `npm ci` → `npm run build` → `dist/` 업로드 → 배포를 자동으로 합니다. Actions 탭에서 *Run workflow*로 수동 실행도 됩니다.
+4. 잠시 뒤 `https://<사용자명>.github.io/<저장소명>/` 주소가 생깁니다. 이 주소를 친구에게 보내면 됩니다.
+
+- **HTTPS 필수**: WebRTC와 클립보드 복사는 보안 연결(HTTPS)에서만 제대로 동작합니다. GitHub Pages는 기본으로 HTTPS입니다. 로컬 테스트는 `npm run dev` / `npm run preview`(localhost)를 쓰세요.
+- `dist/index.html`을 파일로 직접 열면(`file://`) 모듈 스크립트가 막히므로 로컬 서버를 쓰세요.
 
 ### 방 만들기 · 초대
 
@@ -39,12 +77,12 @@ P2P 연결은 STUN만으로는 일부 NAT 환경(회사·학교망, 일부 모�
 
 1. 무료 요금제가 있는 TURN 서비스(검색어: "free TURN server WebRTC")에 가입합니다.
 2. 대시보드에서 TURN 접속 정보(주소 `turn:…` 또는 `turns:…`, 사용자명, 비밀번호)를 확인합니다.
-3. `index.html`의 `<script>` 맨 위에 있는 `ICE_SERVERS`에서 빈칸 항목을 채웁니다.
+3. `src/config.js` 맨 위에 있는 `ICE_SERVERS`에서 빈칸 항목을 채웁니다.
    ```js
    {urls:'turn:여기에-주소:443?transport=tcp',username:'받은-사용자명',credential:'받은-비밀번호'}
    ```
    주소가 여러 개면 `urls:['turn:…:80','turn:…:443?transport=tcp']`처럼 배열로 넣어도 됩니다. 빈칸이면 자동으로 제외되고 STUN만 씁니다.
-4. 다시 배포합니다.
+4. 다시 빌드·배포합니다(`main`에 push).
 
 > 주의: 이 값은 공개 페이지에 그대로 노출됩니다. 사용 중인 요금제의 사용량 한도를 확인하고, 제공자가 지원하면 허용 도메인을 내 GitHub Pages 주소로 제한하세요.
 
@@ -117,3 +155,4 @@ P2P 연결은 STUN만으로는 일부 NAT 환경(회사·학교망, 일부 모�
 12. 대기실에서 닉네임 변경 (모두의 대기실과 게임 점수판에 반영)
 13. 누군가 희귀 이상 슬라임을 뽑으면 모두의 화면 위쪽에 알림 (전설은 큰 문구·효과음)
 14. 킹슬라임 밸런스: 실제 처치 수 기준으로 30·45·60…마리마다 등장, 동시에 최대 2마리, 1등은 간격 +50%
+15. 구조 개편: Vite + ES 모듈(`src/sim`·`net`·`render`·`ui`)로 분리, Canvas 2D 렌더러를 PixiJS v8(텍스처 아틀라스 + ParticleContainer)로 교체, PeerJS를 npm 패키지로, GitHub Actions로 Pages 배포 (게임 규칙·통신 형식은 그대로)
