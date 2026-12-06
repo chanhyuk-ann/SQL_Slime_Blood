@@ -6,7 +6,7 @@
 //  - 글자: Pixi Text를 재사용(내용이 바뀔 때만 다시 래스터), 콤보·가챠·알림·토스트·거점·배경은 원래 Canvas 코드로 그린 캔버스 스프라이트
 //  - 유닛이 아주 많으면 LOD: 눈동자를 눈과 합친 텍스처로(700+), 그림자 생략(1400+)
 import { Application, Container, Sprite, Graphics, Text, ParticleContainer, Particle, Texture } from 'pixi.js';
-import { W, CX, CY, ARENA, GAME, COL, DARK, LIGHT, TY, GACHA, RAR, RARC } from '../config.js';
+import { W, CX, CY, ARENA, GAME, COL, DARK, LIGHT, TY, GACHA, RAR, RARC, EMO, EMO_T, PING_T } from '../config.js';
 import { G, nm } from '../state.js';
 import { buildAtlas, RINGS, WING_FRAMES } from './atlas.js';
 import { CanvasSprite } from './canvasSprite.js';
@@ -70,6 +70,8 @@ export async function createRenderer(cv, opts = {}) {
   const boltG = new Graphics(); boltG.blendMode = 'add'; world.addChild(boltG);
   const LN = mkLayer(); // 고리 · 섬광 · 꽃가루 · 일반 파티클
   const flC = new Container(); world.addChild(flC);
+  const pingG = new Graphics(); world.addChild(pingG); // 핑 고리
+  const emoC = new Container(); world.addChild(emoC); // 핑 표식 · 이모티콘 말풍선
   const combo = new CanvasSprite(620, 160); world.addChild(combo.sprite);
   const hudG = new Graphics(); world.addChild(hudG);
   const gachaRays = new Graphics(); gachaRays.blendMode = 'add'; world.addChild(gachaRays);
@@ -93,6 +95,17 @@ export async function createRenderer(cv, opts = {}) {
   }));
   const flagT = [0, 1].map(i => { const t = mkText({ fontFamily: 'Noto Sans KR', fontWeight: 'bold', fontSize: 12, fill: '#fff' }); t.text = i ? 'B' : 'A'; return t });
   const flPool = [];
+  // 이모티콘 말풍선 · 핑 표식: 플레이어 번호별로 하나씩 미리 만들어 재사용
+  const EMOF = { fontFamily: '"Segoe UI Emoji", "Apple Color Emoji", "Noto Color Emoji", sans-serif', fontSize: 44 };
+  const pins = [0, 1, 2, 3, 4, 5].map(() => { const t = mkText({ ...EMOF, fontSize: 46 }, emoC); t.text = '📍'; t.anchor.set(.5, .92); t.visible = false; return t });
+  const bubs = [0, 1, 2, 3, 4, 5].map(i => {
+    const c = new Container(), g = new Graphics();
+    g.roundRect(-40, -37, 80, 67, 22).fill({ color: 0xfffaf0, alpha: .96 }).stroke({ width: 4, color: COLc[i].rgb });
+    g.poly([-11, 30, 11, 30, 0, 45]).fill({ color: 0xfffaf0, alpha: .96 });
+    c.addChild(g); emoC.addChild(c); c.visible = false;
+    const t = mkText(EMOF, c); t.position.set(0, -4);
+    return { c, t, k: -1 };
+  });
 
   let res = 1, sizePx = 300;
   function resize(s) {
@@ -379,6 +392,28 @@ export async function createRenderer(cv, opts = {}) {
     for (let i = FL.length; i < flPool.length; i++) flPool[i].visible = false;
   }
 
+  // ---- 이모티콘 말풍선 (둥지 위) · 핑 (고리 + 표식) ----
+  function drawEmo() {
+    pingG.clear();
+    for (let i = 0; i < 6; i++) {
+      const q = G.PING[i], pin = pins[i];
+      pin.visible = !!q;
+      if (q) {
+        const e = PING_T - q.l, a = Math.min(1, q.l / .4), c = COLc[i].rgb;
+        for (let j = 0; j < 2; j++) { const ph = (e * 1.4 + j * .5) % 1; pingG.circle(q.x, q.y, 8 + ph * 58).stroke({ width: 4, color: c, alpha: (1 - ph) * a }) }
+        pingG.ellipse(q.x, q.y, 13, 6).fill({ color: c, alpha: .7 * a });
+        const s = e < .15 ? .4 + e / .15 * .9 : e < .25 ? 1.3 - (e - .15) / .1 * .3 : 1;
+        pin.position.set(q.x, q.y - Math.abs(Math.sin(e * 5)) * 6 * Math.max(0, 1 - e)); pin.scale.set(s); pin.alpha = a;
+      }
+      const m = G.EMO[i], b = bubs[i], p = G.P[i];
+      b.c.visible = !!(m && p);
+      if (!b.c.visible) continue;
+      if (b.k !== m.k) { b.k = m.k; b.t.text = EMO[m.k] }
+      const e = EMO_T - m.l, s = e < .12 ? .2 + e / .12 * 1.05 : e < .22 ? 1.25 - (e - .12) / .1 * .25 : 1;
+      b.c.position.set(p.bx, Math.max(44, p.by - 88) + Math.sin(e * 6) * 2); b.c.scale.set(s); b.c.alpha = Math.min(1, m.l / .3);
+    }
+  }
+
   // ---- 콤보 ----
   function drawCombo() {
     hudG.clear();
@@ -497,6 +532,7 @@ export async function createRenderer(cv, opts = {}) {
     drawFx();
     flush(LS); flush(LG); flush(LU); flush(LH); flush(LP); flush(LD); flush(LA); flush(LN);
     drawFl();
+    drawEmo();
     drawCombo();
     drawGacha();
     drawFeed();

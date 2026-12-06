@@ -14,7 +14,7 @@ export function rotEv(e) {
   const t = e[0], o = e.slice(), r = i => { [o[i], o[i + 1]] = rv(+o[i], +o[i + 1]) };
   if (t === 'd' || t === 'x' || t === 'h' || t === 'i' || t === 'k') r(1);
   else if (t === 'f') { r(1); r(3) }
-  else if (t === 't') r(2);
+  else if (t === 't' || t === 'G') r(2);
   else if (t === 'b') for (let i = 1; i + 1 < o.length; i += 2) r(i);
   return o;
 }

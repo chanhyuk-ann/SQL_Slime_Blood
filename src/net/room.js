@@ -1,5 +1,5 @@
 // ---- 멀티플레이: 방 선택 · 대기실 · 방장/참가자 흐름 · 입력 전달 ----
-import { N, W, PRODS } from '../config.js';
+import { N, W, PRODS, EMO } from '../config.js';
 import { G } from '../state.js';
 import { ev, say } from '../fx.js';
 import { initAudio, tone } from '../audio.js';
@@ -168,8 +168,19 @@ export function readInputs() {
     if (!c || typeof c !== 'object' || c.g !== G.GID) continue;
     if (Array.isArray(c.R) && c.R.length === 2 && Array.isArray(c.R[0]) && Array.isArray(c.R[1])) p.R = c.R.map(a => ({ x: clampW(a[0]), y: clampW(a[1]) }));
     if (PRODS.includes(c.prod)) p.prod = c.prod;
-    const D = G.CP[s] || (G.CP[s] = { ba: 0, bh: 0, bp: 0, sm: 0 });
+    const D = G.CP[s] || (G.CP[s] = { ba: 0, bh: 0, bp: 0, sm: 0, em: 0, pg: 0, emT: -1e9, pgT: -1e9 });
     for (const [k, lv] of [['ba', 'atk'], ['bh', 'hp'], ['bp', 'prod']]) { const n = Math.min(Math.floor(+c[k] || 0), D[k] + 5); while (D[k] < n) { D[k]++; buy(p, lv) } }
     { const n = Math.min(Math.floor(+c.sm || 0), D.sm + 2); while (D.sm < n) { D.sm++; remoteSummon(p) } }
+    // 이모티콘 · 핑: 번호(n)가 늘었을 때만 1번 처리, 이모티콘 1초·핑 1.5초에 1번까지
+    const now = performance.now();
+    if (c.em && typeof c.em === 'object' && Math.floor(+c.em.n || 0) > D.em) {
+      D.em = Math.floor(+c.em.n);
+      const k = c.em.k;
+      if (Number.isInteger(k) && k >= 0 && k < EMO.length && now - D.emT >= 1000) { D.emT = now; ev(['E', s, k]) }
+    }
+    if (c.pg && typeof c.pg === 'object' && Math.floor(+c.pg.n || 0) > D.pg) {
+      D.pg = Math.floor(+c.pg.n);
+      if (now - D.pgT >= 1500) { D.pgT = now; ev(['G', s, Math.round(clampW(c.pg.x)), Math.round(clampW(c.pg.y))]) }
+    }
   }
 }

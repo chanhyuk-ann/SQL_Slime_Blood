@@ -15,11 +15,25 @@ export function pingTag(ms, lb) {
   return `<small class="png" style="color:${c}">● ${lb || (ms < 0 ? '끊김' : (ms | 0) + 'ms')}</small>`;
 }
 
+// 이모티콘 버튼 · 팝업 · 핑 대기 표시 (게임 중이고 내 둥지가 있을 때만)
+export function syncEmo(open) {
+  const on = G.running && !!G.P[G.ME], pop = $('emop');
+  if (open != null) pop.hidden = !open;
+  if (!on) { pop.hidden = true; G.pingArm = false }
+  if (pop.hidden) G.pingArm = false;
+  $('emo').hidden = !on;
+  $('emo').classList.toggle('on', !pop.hidden);
+  $('emo').setAttribute('aria-expanded', pop.hidden ? 'false' : 'true');
+  $('epg').classList.toggle('on', G.pingArm);
+  $('phint').hidden = !G.pingArm;
+}
+
 export function ui() {
   const P = G.P, ME = G.ME, MODE = G.MODE, NR = G.NR;
   const rem = Math.max(0, GAME - G.time), m = rem / 60 | 0, s = rem % 60 | 0;
   $('tm').textContent = m + ':' + String(s).padStart(2, '0');
   $('tm').classList.toggle('low', rem <= 30 && G.running);
+  syncEmo();
   if (!P.length) return;
   $('net').innerHTML = MODE === 'solo' || !NR || !NR.rtt ? '' : MODE === 'host' ? pingTag(0, '방장') : pingTag(performance.now() - G.lastSnap > 2500 ? -1 : G.LMS[ME]);
   const me = P[ME], rank = [...P].sort((a, b) => b.kills - a.kills);

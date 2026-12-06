@@ -19,6 +19,9 @@ export const COL = ['#3a86ff', '#e63946', '#ffbe0b', '#2a9d8f', '#9b5de5', '#fb8
 export const DARK = ['#1a3f80', '#7a1520', '#806000', '#14504a', '#4b2a75', '#7a4000', '#9a6a00'];
 export const LIGHT = ['#9cc2ff', '#f29aa1', '#ffe08a', '#8fd1c8', '#cdaef2', '#fdc285', '#fff0a0'];
 export const CN = ['파랑', '빨강', '노랑', '초록', '보라', '주황'];
+// 이모티콘 (번호 = 통신으로 보내는 값, 순서 바꾸지 말 것)
+export const EMO = ['🔥', '😂', '😡', '👋', '👍'];
+export const EMO_T = 2, PING_T = 2.5; // 이모티콘 말풍선 · 핑 표시 시간(초)
 
 export const TY = {
   sw: { n: '젤리', hp: 32, dmg: 5, cd: .55, spd: 68, r: 6.5, rng: 0, iv: 1 },

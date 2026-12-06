@@ -83,4 +83,13 @@ canvas{display:block;touch-action:none;border-radius:50%}
 #uS.ok{background:linear-gradient(135deg,#5b2a86,#1f4fa0);box-shadow:inset 0 0 0 1px var(--gold)}
 #uS.ok small{color:#ffe7a3}
 .qbtn{font:600 11px/1 "Noto Sans KR",sans-serif;color:var(--dim);background:#1d1813;border:1px solid #4a3d30;border-radius:8px;padding:3px 6px;margin-left:4px;min-height:22px;cursor:pointer;vertical-align:middle}
-
+.emo{position:absolute;top:4px;right:6px;z-index:1;width:44px;height:44px;border-radius:50%;border:1px solid #4a3d30;background:rgba(29,24,19,.9);font-size:22px;line-height:1;padding:0;cursor:pointer}
+.emo[hidden],.emop[hidden],.phint[hidden]{display:none}
+.emo.on{box-shadow:0 0 0 2px var(--gold)}
+.emop{position:absolute;top:52px;right:6px;z-index:1;display:flex;gap:4px;padding:4px;border-radius:12px;background:rgba(29,24,19,.94);border:1px solid #4a3d30}
+.emop button{width:42px;height:42px;border:0;border-radius:9px;background:#2a221a;font-size:22px;line-height:1;padding:0;cursor:pointer;position:relative}
+.emop button:active{filter:brightness(1.4)}
+.emop #epg small{position:absolute;bottom:1px;left:0;right:0;font:700 9px/1 "Noto Sans KR",sans-serif;color:var(--dim)}
+.emop #epg.on{background:#5a4a1a;box-shadow:inset 0 0 0 2px var(--gold)}
+.emop #epg.on small{color:var(--gold)}
+.phint{position:absolute;top:8px;left:50%;transform:translateX(-50%);z-index:1;font:700 13px "Noto Sans KR",sans-serif;color:var(--gold);background:rgba(12,9,7,.85);border:1px solid var(--gold);border-radius:14px;padding:5px 12px;pointer-events:none;white-space:nowrap}

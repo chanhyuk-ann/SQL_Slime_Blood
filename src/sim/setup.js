@@ -5,6 +5,7 @@ import { G } from '../state.js';
 export function setup() {
   G.P = []; G.U = []; G.FX = []; G.SH = []; G.FL = []; G.FEED = []; G.PR = []; G.UMAP.clear(); G.UCH = {};
   G.leader = -1; G.rankT = 0; G.lows = []; G.gacha = null; G.time = 0; G.goldT = 15; G.rushSaid = false; G.EVQ = []; G.firstSnap = true;
+  G.EMO = [null, null, null, null, null, null]; G.PING = [null, null, null, null, null, null]; G.pingArm = false;
   for (let i = 0; i < N; i++) {
     const a = Math.PI / 2 + i * 2 * Math.PI / N + G.VROT, bx = CX + Math.cos(a) * 390, by = CY + Math.sin(a) * 390, dx = (CX - bx) / 390, dy = (CY - by) / 390;
     const rx = bx + dx * 90, ry = by + dy * 90;

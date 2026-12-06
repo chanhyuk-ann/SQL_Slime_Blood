@@ -1,6 +1,6 @@
 // ---- 이펙트 상태 (FX 파티클 · FL 떠오르는 글자 · FEED 소환 알림 · 토스트 · 흔들림) ----
 // 이벤트(ev) → 연출(fx) 매핑. 방장·솔로는 ev로 이벤트를 만들고(방장은 EVQ에 쌓아 전송), 참가자는 받은 이벤트를 fx로 재생한다.
-import { CX, COL, GACHA, COMBO_MSG, CN, TY } from './config.js';
+import { CX, COL, GACHA, COMBO_MSG, CN, TY, N, EMO, EMO_T, PING_T } from './config.js';
 import { G, nm } from './state.js';
 import { tone, fanfare, buzz } from './audio.js';
 import { popKill } from './ui/hud.js';
@@ -38,6 +38,18 @@ export function explodeFx(x, y, p) {
   FX.push({ x, y, r: 55, c: '#ff5d3a', l: .2, flash: 1 });
   for (let i = 0; i < 14; i++) FX.push({ x, y, vx: (Math.random() - .5) * 380, vy: (Math.random() - .5) * 380, r: 3 + Math.random() * 3, c: i % 2 ? '#ffd166' : '#ff5d3a', l: .45 });
   if (p === G.ME) { G.shake = Math.max(G.shake, 8); tone(110, .25, 'sine', .18, 40) }
+}
+
+// 이모티콘 말풍선 · 핑 (화면 좌표). 참가자 본인 것은 누르는 즉시 직접 띄우고, 방장이 되돌려 보낸 이벤트는 건너뛴다.
+export function showEmote(id, k) {
+  if (!(id >= 0 && id < N && G.P[id] && Number.isInteger(k) && k >= 0 && k < EMO.length)) return;
+  G.EMO[id] = { k, l: EMO_T };
+  tone(id === G.ME ? 880 : 740, .09, 'triangle', .06, id === G.ME ? 1320 : 1100);
+}
+export function showPing(id, x, y) {
+  if (!(id >= 0 && id < N && G.P[id]) || !isFinite(x) || !isFinite(y)) return;
+  G.PING[id] = { x, y, l: PING_T };
+  tone(1175, .08, 'sine', .07); setTimeout(() => tone(1568, .14, 'sine', .06), 90);
 }
 
 export function ev(e) { if (G.MODE === 'host') G.EVQ.push(e); fx(e) }
@@ -114,6 +126,8 @@ export function fx(e) {
   else if (t === 'g') {
     if (e[1] === ME && G.MODE === 'client' && G.gacha && !G.gacha.rev && !G.gacha.g) { if (e[2] < 0) G.gacha = null; else G.gacha.g = GACHA[e[2]] }
   }
+  else if (t === 'E') { if (!(G.MODE === 'client' && e[1] === ME)) showEmote(e[1], e[2]) }
+  else if (t === 'G') { if (!(G.MODE === 'client' && e[1] === ME)) showPing(e[1], +e[2], +e[3]) }
   else if (t === 'q') { say((G.NICKS[e[1]] || CN[e[1]]) + ' 퇴장 · AI가 이어받음', '#a89a88', 1.4) }
 }
 
@@ -157,6 +171,11 @@ export function fxStep(dt) {
   for (const s of G.SH) s.l -= dt;
   G.SH = G.SH.filter(s => s.l > 0);
   if (G.ripple) { G.ripple.l -= dt; if (G.ripple.l <= 0) G.ripple = null }
+  for (let i = 0; i < N; i++) {
+    const m = G.EMO[i], q = G.PING[i];
+    if (m && (m.l -= dt) <= 0) G.EMO[i] = null;
+    if (q && (q.l -= dt) <= 0) G.PING[i] = null;
+  }
   for (const f of G.FEED) f.l -= dt;
   G.FEED = G.FEED.filter(f => f.l > 0);
   if (G.toastT > 0) G.toastT -= dt;
